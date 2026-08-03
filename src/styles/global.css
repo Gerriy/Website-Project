@@ -369,7 +369,8 @@ button, input, textarea { font: inherit; }
   .contact-copy { order: 1; }
   .contact-art { order: 2; }
   .member-grid { grid-template-columns: repeat(2, 1fr); gap: 60px 25px; }
-  .member-card--ethan-yes { grid-column: 1 / -1; width: calc(50% - 12px); justify-self: center; }
+  .member-card--ethan-yes { grid-column: auto; width: auto; justify-self: auto; }
+  .member-card--riki { grid-column: 1 / -1; width: calc(50% - 12px); justify-self: center; }
   .product-grid { grid-template-columns: repeat(2, 1fr); }
   .product-card:last-child { grid-column: 1 / -1; width: calc(50% - 12px); justify-self: center; }
   .storefront-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -400,7 +401,7 @@ button, input, textarea { font: inherit; }
   .section { padding-block: 80px; }
   .section-heading { margin-bottom: 42px; }
   .member-grid { grid-template-columns: 1fr; gap: 58px; }
-  .member-card--ethan-yes { grid-column: auto; width: 100%; }
+  .member-card--riki { grid-column: auto; width: 100%; }
   .language-switch { display: none; }
   .portrait-slot { width: 190px; }
   .product-grid { grid-template-columns: 1fr; }
