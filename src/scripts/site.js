@@ -296,6 +296,106 @@ document.querySelectorAll('[data-event-timeline]').forEach((timeline) => {
     }
   }
 
+  const interactiveChekis = Array.from(timeline.querySelectorAll('[data-interactive-cheki]'));
+  const chekiViewer = timeline.querySelector('[data-cheki-viewer]');
+  const chekiViewerCard = chekiViewer?.querySelector('[data-cheki-viewer-card]');
+  const chekiViewerImage = chekiViewer?.querySelector('[data-cheki-viewer-image]');
+  const chekiViewerName = chekiViewer?.querySelector('[data-cheki-viewer-name]');
+  const chekiViewerDate = chekiViewer?.querySelector('[data-cheki-viewer-date]');
+  const chekiViewerClose = chekiViewer?.querySelector('[data-cheki-viewer-close]');
+  let activeSourceCheki = null;
+  let chekiFrame = 0;
+  let chekiPointerX = 0;
+  let chekiPointerY = 0;
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  const resetChekiPose = (cheki) => {
+    cheki.style.removeProperty('--cheki-tilt-x');
+    cheki.style.removeProperty('--cheki-tilt-y');
+    cheki.style.removeProperty('--cheki-glare-x');
+    cheki.style.removeProperty('--cheki-glare-y');
+  };
+
+  const finishChekiViewerClose = () => {
+    if (activeSourceCheki) {
+      activeSourceCheki.setAttribute('aria-pressed', 'false');
+      activeSourceCheki.focus({ preventScroll: true });
+    }
+    if (chekiViewerCard) resetChekiPose(chekiViewerCard);
+    activeSourceCheki = null;
+    document.body.classList.remove('has-cheki-viewer');
+    document.documentElement.classList.remove('has-cheki-viewer');
+  };
+
+  const closeChekiViewer = () => {
+    if (!chekiViewer?.open) return;
+    chekiViewer.close();
+  };
+
+  const openChekiViewer = (cheki) => {
+    if (!chekiViewer || !chekiViewerCard || !chekiViewerImage || chekiViewer.open) return;
+    const sourceImage = cheki.querySelector('img');
+    if (!sourceImage) return;
+    activeSourceCheki = cheki;
+    cheki.setAttribute('aria-pressed', 'true');
+    chekiViewerImage.src = sourceImage.currentSrc || sourceImage.src;
+    chekiViewerImage.alt = sourceImage.alt;
+    if (chekiViewerName) chekiViewerName.textContent = cheki.dataset.chekiName ?? '';
+    if (chekiViewerDate) chekiViewerDate.textContent = cheki.dataset.chekiDate ?? '';
+    chekiViewerCard.style.setProperty('--cheki-rotation', '0deg');
+    chekiPointerX = window.innerWidth / 2;
+    chekiPointerY = window.innerHeight / 2;
+    resetChekiPose(chekiViewerCard);
+    document.body.classList.add('has-cheki-viewer');
+    document.documentElement.classList.add('has-cheki-viewer');
+    chekiViewer.showModal();
+    chekiViewerClose?.focus({ preventScroll: true });
+  };
+
+  const applyChekiPose = () => {
+    chekiFrame = 0;
+    if (!chekiViewer?.open || !chekiViewerCard || prefersReducedMotion.matches) return;
+    const bounds = chekiViewerCard.getBoundingClientRect();
+    const normalX = Math.max(-1, Math.min(1, (chekiPointerX - (bounds.left + bounds.width / 2)) / (bounds.width / 2)));
+    const normalY = Math.max(-1, Math.min(1, (chekiPointerY - (bounds.top + bounds.height / 2)) / (bounds.height / 2)));
+    chekiViewerCard.style.setProperty('--cheki-tilt-x', `${(-normalY * 5.5).toFixed(2)}deg`);
+    chekiViewerCard.style.setProperty('--cheki-tilt-y', `${(normalX * 6).toFixed(2)}deg`);
+    chekiViewerCard.style.setProperty('--cheki-glare-x', `${((normalX + 1) * 50).toFixed(1)}%`);
+    chekiViewerCard.style.setProperty('--cheki-glare-y', `${((normalY + 1) * 50).toFixed(1)}%`);
+  };
+
+  interactiveChekis.forEach((cheki) => {
+    cheki.addEventListener('pointerdown', (event) => event.stopPropagation());
+    cheki.addEventListener('click', () => openChekiViewer(cheki));
+    cheki.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      openChekiViewer(cheki);
+    });
+  });
+
+  window.addEventListener('pointermove', (event) => {
+    if (!chekiViewer?.open || event.pointerType === 'touch') return;
+    chekiPointerX = event.clientX;
+    chekiPointerY = event.clientY;
+    if (!chekiFrame) chekiFrame = window.requestAnimationFrame(applyChekiPose);
+  }, { passive: true });
+
+  chekiViewerClose?.addEventListener('click', closeChekiViewer);
+  chekiViewer?.addEventListener('pointerdown', (event) => {
+    if (event.target === chekiViewer) closeChekiViewer();
+  });
+  chekiViewer?.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    closeChekiViewer();
+  });
+  chekiViewer?.addEventListener('close', finishChekiViewerClose);
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !chekiViewer?.open) return;
+    event.preventDefault();
+    closeChekiViewer();
+  });
+
   const scrollViewport = timeline.querySelector('[data-event-scroll]');
   const scrollPrevious = timeline.querySelector('[data-event-scroll-prev]');
   const scrollNext = timeline.querySelector('[data-event-scroll-next]');

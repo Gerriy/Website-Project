@@ -85,8 +85,18 @@ const initialStatus = (event: (typeof creatorEvents)[number]) => {
               <p class="event-location"><span aria-hidden="true"></span>{event.location}</p>
               {event.booth && <p class="event-booth">{event.booth}</p>}
               {event.photo && (
-                <figure class:list={['event-cheki', `event-cheki--${event.id}`]}>
-                  <img src={withBase(event.photo)} alt={event.photoAlt ?? `${event.name} event photo`} loading="lazy" decoding="async" />
+                <figure
+                  class:list={['event-cheki', `event-cheki--${event.id}`]}
+                  data-interactive-cheki
+                  data-cheki-name={event.name}
+                  data-cheki-date={event.dateLabel}
+                  role="button"
+                  tabindex="0"
+                  aria-pressed="false"
+                  aria-label={`Pick up ${event.name} event photo`}
+                >
+                  <img src={withBase(event.photo)} alt={event.photoAlt ?? `${event.name} event photo`} loading="lazy" decoding="async" draggable="false" />
+                  <figcaption class="sr-only">Click again or press Escape to put the photo down.</figcaption>
                 </figure>
               )}
             </article>
@@ -100,4 +110,18 @@ const initialStatus = (event: (typeof creatorEvents)[number]) => {
       <button type="button" data-event-scroll-next aria-label="Scroll to later events"><span aria-hidden="true">&gt;</span></button>
     </div>
   </div>
+
+  <dialog class="event-cheki-viewer" data-cheki-viewer aria-label="Event photo viewer">
+    <button class="event-cheki-viewer-close" type="button" data-cheki-viewer-close aria-label="Put photo down">×</button>
+    <div class="event-cheki-viewer-stage" data-cheki-viewer-stage>
+      <figure class="event-cheki event-cheki-viewer-card" data-cheki-viewer-card>
+        <img src="" alt="" data-cheki-viewer-image draggable="false" />
+        <figcaption class="event-cheki-viewer-caption">
+          <strong data-cheki-viewer-name></strong>
+          <span data-cheki-viewer-date></span>
+        </figcaption>
+      </figure>
+      <p class="event-cheki-viewer-hint" aria-hidden="true">MOVE TO TILT · CLICK OUTSIDE TO CLOSE</p>
+    </div>
+  </dialog>
 </section>

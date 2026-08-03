@@ -42,7 +42,7 @@ export const siteCopy = {
   },
   contact: {
     heading: 'Contacts',
-    body: 'Follow our progress, see new character work and find out what we are making next.',
+    body: '追蹤我們的最新動向，看看全新的角色創作，以及我們接下來會製作甚麼。',
     followLabel: 'Follow us',
     emailLabel: 'Email us',
     email: 'masterdlnm2025@gmail.com',

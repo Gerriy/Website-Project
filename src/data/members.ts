@@ -31,7 +31,7 @@ export const members: Member[] = [
     name: 'P-Chan',
     traditionalChineseTitle: '尚興魷魚乾特工大師',
     role: 'Recorder & Production team',
-    image: 'assets/images/members/p-chan.png',
+    image: 'assets/images/members/yasaaai.png',
   },
   {
     id: 'gerri',
@@ -59,7 +59,7 @@ export const members: Member[] = [
     name: 'Yasaaai',
     traditionalChineseTitle: '同人女女關係性大師',
     role: 'Relationship inspection consultant',
-    image: 'assets/images/members/yasaaai.png',
+    image: 'assets/images/members/p-chan.png',
   },
   {
     id: 'ethan-yes',
