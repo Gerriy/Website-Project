@@ -4,7 +4,7 @@ export const siteCopy = {
     homeDescription:
       'Masta Dan — a Hong Kong creative team making original characters, stories and joyful things.',
     aboutTitle: 'About us — Masta Dan',
-    aboutDescription: 'Meet Masta Dan, a seven-person creative team from Hong Kong.',
+    aboutDescription: 'Meet Masta Dan, a nine-person creative team from Hong Kong.',
   },
   brand: {
     english: 'Masta Dan',
@@ -51,11 +51,11 @@ export const siteCopy = {
   about: {
     eyebrow: 'Our small but mighty party',
     heading: 'About Masta Dan',
-    intro: 'Seven makers. Many characters. One shared determination to turn delightful ideas into real things.',
+    intro: 'Nine makers. Many characters. One shared determination to turn delightful ideas into real things.',
     storyKicker: 'Our story',
     storyHeading: 'A creative group in progress',
     storyLead:
-      'Masta Dan began in 2025 as a team of seven creators with different disciplines and one shared world of ideas.',
+      'Masta Dan began in 2025 as a team of creators with different disciplines and one shared world of ideas.',
     storyBody: [
       'This space is ready for the group’s final bilingual introduction. It can hold the origin story, event experience, creative philosophy and a link to the team Instagram without changing the layout.',
       'As the project grows, this page will remain the human side of the site: who makes the work, why it exists and what everyone brings to the party.',

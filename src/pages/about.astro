@@ -2,6 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import AssetSlot from '../components/AssetSlot.astro';
 import MemberGrid from '../components/MemberGrid.astro';
+import EventTimeline from '../components/EventTimeline.astro';
 import SectionHeading from '../components/SectionHeading.astro';
 import { siteCopy } from '../data/siteCopy';
 
@@ -29,6 +30,8 @@ const aboutCopy =
       <p class="tc-placeholder">{aboutCopy}</p>
     </div>
   </section>
+
+  <EventTimeline />
 
   <section class="section shell" id="members" aria-labelledby="all-members-heading">
     <div class="reveal"><SectionHeading heading="MEMBERS" id="all-members-heading" /></div>

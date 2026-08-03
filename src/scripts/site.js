@@ -215,6 +215,155 @@ document.querySelectorAll('[data-hero-stage]').forEach((stage) => {
   stage.addEventListener('pointerleave', resetRepel);
 });
 
+document.querySelectorAll('[data-event-timeline]').forEach((timeline) => {
+  const cards = Array.from(timeline.querySelectorAll('[data-event-card]'));
+  const countdown = timeline.querySelector('[data-event-countdown]');
+  const countdownValue = countdown?.querySelector('[data-countdown-value]');
+  const countdownUnit = countdown?.querySelector('[data-countdown-unit]');
+  const countdownKicker = countdown?.querySelector('[data-countdown-kicker]');
+  const countdownName = countdown?.querySelector('[data-countdown-name]');
+  const countdownDate = countdown?.querySelector('[data-countdown-date]');
+  const countdownAccessible = countdown?.querySelector('[data-countdown-accessible]');
+  const countdownOverseas = countdown?.querySelector('[data-countdown-overseas]');
+  const now = new Date();
+  const entries = cards.map((card) => ({
+    card,
+    start: card.dataset.eventStart ? new Date(card.dataset.eventStart) : null,
+    end: card.dataset.eventEnd ? new Date(card.dataset.eventEnd) : null,
+  }));
+  const pastEntries = entries.filter((entry) => entry.end && now > entry.end);
+  const liveEntry = entries.find((entry) => entry.start && entry.end && now >= entry.start && now <= entry.end);
+  const futureEntries = entries.filter((entry) => entry.start && now < entry.start);
+  const previousEntry = pastEntries[pastEntries.length - 1];
+  const nextEntry = futureEntries[0];
+  const tbaEntry = entries.find((entry) => !entry.start);
+
+  entries.forEach((entry) => {
+    const { card, start, end } = entry;
+    const status = card.querySelector('[data-event-status]');
+    let state = 'tba';
+    let statusLabel = '日期待定';
+
+    if (start && end && now > end) {
+      state = 'past';
+      statusLabel = entry === previousEntry ? '上個場次' : '過去場次';
+    } else if (start && end && now >= start && now <= end) {
+      state = 'live';
+      statusLabel = '進行中';
+    } else if (start) {
+      state = 'upcoming';
+      statusLabel = entry === nextEntry ? '下個場次' : '未來場次';
+    }
+
+    card.classList.remove('is-past', 'is-live', 'is-upcoming', 'is-tba', 'is-previous', 'is-next');
+    card.classList.add(`is-${state}`);
+    if (entry === previousEntry) card.classList.add('is-previous');
+    if (entry === nextEntry) card.classList.add('is-next');
+    if (status) status.textContent = statusLabel;
+  });
+
+  const selectedEntry = liveEntry ?? nextEntry ?? tbaEntry;
+  if (selectedEntry && countdownValue && countdownUnit && countdownName && countdownDate) {
+    const selectedEvent = selectedEntry.card;
+    const eventName = selectedEvent.dataset.eventName ?? '下一個場次';
+    const eventDate = selectedEvent.dataset.eventDate ?? '日期待定';
+    const start = selectedEntry.start;
+
+    countdownName.textContent = eventName;
+    countdownDate.textContent = eventDate;
+    countdownOverseas?.classList.toggle('is-hidden', selectedEvent.dataset.eventOverseas !== 'true');
+
+    if (liveEntry) {
+      countdownValue.textContent = 'NOW';
+      countdownUnit.textContent = '進行中';
+      if (countdownKicker) countdownKicker.textContent = '現正舉行';
+      if (countdownAccessible) countdownAccessible.textContent = `${eventName} 現正舉行`;
+    } else if (start) {
+      const daysRemaining = Math.max(0, Math.ceil((start.getTime() - now.getTime()) / 86_400_000));
+      countdownValue.textContent = String(daysRemaining);
+      countdownUnit.textContent = daysRemaining === 0 ? '今天' : '天';
+      if (countdownKicker) countdownKicker.textContent = '下一站';
+      if (countdownAccessible) {
+        countdownAccessible.textContent = daysRemaining === 0
+          ? `${eventName} 今天開始`
+          : `距離 ${eventName} 尚餘 ${daysRemaining} 天`;
+      }
+    } else {
+      countdownValue.textContent = 'TBA';
+      countdownUnit.textContent = '日期';
+      if (countdownKicker) countdownKicker.textContent = '下一站';
+      if (countdownAccessible) countdownAccessible.textContent = `${eventName} 日期待定`;
+    }
+  }
+
+  const scrollViewport = timeline.querySelector('[data-event-scroll]');
+  const scrollPrevious = timeline.querySelector('[data-event-scroll-prev]');
+  const scrollNext = timeline.querySelector('[data-event-scroll-next]');
+  const scrollThumb = timeline.querySelector('[data-event-scroll-thumb]');
+  if (!scrollViewport || !scrollPrevious || !scrollNext || !scrollThumb) return;
+
+  const updateScrollControls = () => {
+    const maximumScroll = Math.max(0, scrollViewport.scrollWidth - scrollViewport.clientWidth);
+    const progress = maximumScroll === 0 ? 0 : scrollViewport.scrollLeft / maximumScroll;
+    const thumbWidth = Math.min(100, Math.max(18, (scrollViewport.clientWidth / scrollViewport.scrollWidth) * 100));
+    scrollThumb.style.width = `${thumbWidth}%`;
+    scrollThumb.style.left = `${progress * (100 - thumbWidth)}%`;
+    scrollPrevious.disabled = scrollViewport.scrollLeft <= 2;
+    scrollNext.disabled = scrollViewport.scrollLeft >= maximumScroll - 2;
+  };
+
+  const scrollTimeline = (direction) => {
+    const distance = Math.min(390, scrollViewport.clientWidth * 0.82);
+    scrollViewport.scrollBy({ left: distance * direction, behavior: 'smooth' });
+  };
+
+  scrollPrevious.addEventListener('click', () => scrollTimeline(-1));
+  scrollNext.addEventListener('click', () => scrollTimeline(1));
+  scrollViewport.addEventListener('scroll', updateScrollControls, { passive: true });
+
+  let isDragging = false;
+  let dragStartX = 0;
+  let dragStartScroll = 0;
+
+  scrollViewport.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'mouse' || event.button !== 0) return;
+    isDragging = true;
+    dragStartX = event.clientX;
+    dragStartScroll = scrollViewport.scrollLeft;
+    scrollViewport.classList.add('is-dragging');
+    scrollViewport.setPointerCapture?.(event.pointerId);
+  });
+
+  scrollViewport.addEventListener('pointermove', (event) => {
+    if (!isDragging) return;
+    event.preventDefault();
+    scrollViewport.scrollLeft = dragStartScroll - (event.clientX - dragStartX);
+  });
+
+  const stopTimelineDrag = (event) => {
+    if (!isDragging) return;
+    isDragging = false;
+    scrollViewport.classList.remove('is-dragging');
+    scrollViewport.releasePointerCapture?.(event.pointerId);
+  };
+
+  scrollViewport.addEventListener('pointerup', stopTimelineDrag);
+  scrollViewport.addEventListener('pointercancel', stopTimelineDrag);
+  scrollViewport.addEventListener('lostpointercapture', () => {
+    isDragging = false;
+    scrollViewport.classList.remove('is-dragging');
+  });
+
+  const resizeObserver = 'ResizeObserver' in window ? new ResizeObserver(updateScrollControls) : null;
+  resizeObserver?.observe(scrollViewport);
+  window.requestAnimationFrame(() => {
+    if (nextEntry) {
+      scrollViewport.scrollLeft = Math.max(0, nextEntry.card.offsetLeft - scrollViewport.clientWidth * 0.28);
+    }
+    updateScrollControls();
+  });
+});
+
 const revealItems = document.querySelectorAll('.reveal');
 if ('IntersectionObserver' in window) {
   const observer = new IntersectionObserver((entries, activeObserver) => {
