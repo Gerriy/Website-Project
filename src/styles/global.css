@@ -343,16 +343,31 @@ button, input, textarea { font: inherit; }
 
 .event-route { padding-top: clamp(70px, 8vw, 110px); }
 .event-route .section-heading { margin-bottom: 46px; }
-.event-countdown { position: relative; max-width: 760px; min-height: 190px; overflow: hidden; margin: 0 auto 64px; display: grid; grid-template-columns: 210px 1fr; align-items: stretch; background: rgba(255,255,255,.83); border: 3px solid #fff; border-radius: 30px; box-shadow: 12px 14px 0 rgba(78,152,239,.2), var(--shadow); }
-.event-countdown::after { content: ""; position: absolute; z-index: 0; inset: 0 0 0 210px; background-image: radial-gradient(rgba(78,152,239,.14) 1.5px, transparent 1.5px); background-size: 18px 18px; mask-image: linear-gradient(90deg, transparent, #000); pointer-events: none; }
+.event-countdown { --ticket-stub: 210px; position: relative; max-width: 760px; min-height: 215px; overflow: hidden; margin: 0 auto 64px; display: grid; grid-template-columns: var(--ticket-stub) 1fr; align-items: stretch; background: rgba(255,255,255,.83); border: 3px solid #fff; border-radius: 30px; box-shadow: 12px 14px 0 rgba(78,152,239,.2), var(--shadow); }
+.event-countdown::after { content: ""; position: absolute; z-index: 0; inset: 0 0 0 var(--ticket-stub); background-image: radial-gradient(rgba(78,152,239,.18) 1.6px, transparent 1.7px); background-size: 18px 18px; mask-image: linear-gradient(90deg, transparent, #000); pointer-events: none; }
 .event-countdown-clock { position: relative; z-index: 1; padding: 25px 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; background: var(--blue); text-align: center; }
 .event-countdown-clock strong { font-family: var(--display); font-size: clamp(58px, 8vw, 92px); font-weight: 900; letter-spacing: -.07em; line-height: .82; }
-.event-countdown-clock span { margin-top: 12px; font-size: 12px; font-weight: 900; letter-spacing: .24em; line-height: 1; }
-.event-countdown-copy { position: relative; z-index: 1; padding: 32px clamp(28px, 5vw, 58px); display: flex; flex-direction: column; justify-content: center; }
+.event-countdown-clock span { font-size: 12px; font-weight: 900; letter-spacing: .24em; line-height: 1; }
+.event-countdown-clock .event-countdown-remaining { margin: 0 0 10px; }
+.event-countdown-clock [data-countdown-unit] { margin-top: 12px; }
+.event-countdown-clock .is-hidden { display: none; }
+.event-countdown-seam { position: absolute; z-index: 3; top: 0; bottom: 0; left: var(--ticket-stub); width: 14px; pointer-events: none; transform: translateX(-50%); background: radial-gradient(circle, var(--paper) 0 2.5px, transparent 3px) center/14px 17px repeat-y; }
+.event-countdown-seam::before, .event-countdown-seam::after { content: ""; position: absolute; left: 50%; width: 12px; height: 12px; background: var(--paper); border: 1px solid rgba(78,152,239,.08); border-radius: 50%; transform: translateX(-50%); }
+.event-countdown-seam::before { top: -7px; }
+.event-countdown-seam::after { bottom: -7px; }
+.event-countdown-copy { position: relative; z-index: 1; padding: 32px clamp(100px, 14vw, 122px) 32px clamp(28px, 5vw, 58px); display: flex; flex-direction: column; justify-content: center; }
 .event-countdown-copy p { margin: 0 0 4px; color: var(--blue-dark); font-size: 13px; font-weight: 900; letter-spacing: .18em; }
 .event-countdown-name-row, .event-name-row { display: flex; align-items: center; gap: 12px; }
 .event-countdown-copy h3 { margin: 0; color: var(--blue); font-family: var(--display); font-size: clamp(36px, 6vw, 66px); font-weight: 900; letter-spacing: -.045em; line-height: .95; text-transform: uppercase; }
 .event-countdown-copy span { margin-top: 12px; color: var(--muted); font-size: 13px; font-weight: 900; letter-spacing: .12em; }
+.event-countdown-copy .event-countdown-details { max-width: 100%; line-height: 1.55; letter-spacing: .04em; }
+.event-countdown-code { position: absolute; top: 50%; right: 26px; width: 64px; display: flex; flex-direction: column; align-items: stretch; gap: 8px; text-decoration: none; transform: translateY(-50%); transition: transform .18s ease; }
+.event-countdown-code.is-hidden { display: none; }
+.event-countdown-code:hover, .event-countdown-code:focus-visible { outline: 0; transform: translateY(calc(-50% - 1px)); }
+.event-countdown-code img { width: 64px; height: 64px; border-radius: 0; image-rendering: pixelated; }
+.event-countdown-barcode { width: 64px; height: 86px; margin: 0; display: grid; place-items: center; color: var(--blue); }
+.event-countdown-barcode svg { width: 50px; height: 86px; display: block; overflow: visible; }
+.event-countdown-barcode rect { fill: var(--blue); }
 .event-overseas-badge { width: 34px; height: 34px; flex: 0 0 auto; display: inline-grid; place-items: center; color: #fff !important; background: var(--blue); border: 3px solid #fff; border-radius: 50%; box-shadow: 0 7px 18px rgba(40,117,207,.22); transform: rotate(-8deg); }
 .event-overseas-badge.is-hidden { display: none; }
 .event-overseas-badge svg { width: 19px; height: 19px; fill: currentColor; }
@@ -525,13 +540,19 @@ button, input, textarea { font: inherit; }
   .section-heading { margin-bottom: 42px; }
   .event-route { padding-top: 70px; }
   .event-route .section-heading { margin-bottom: 36px; }
-  .event-countdown { min-height: 150px; margin-bottom: 48px; grid-template-columns: 118px 1fr; border-radius: 24px; box-shadow: 7px 9px 0 rgba(78,152,239,.18), var(--shadow); }
-  .event-countdown::after { inset: 0 0 0 118px; }
+  .event-countdown { --ticket-stub: 118px; min-height: 178px; margin-bottom: 48px; border-radius: 24px; box-shadow: 7px 9px 0 rgba(78,152,239,.18), var(--shadow); }
   .event-countdown-clock { padding: 22px 12px; }
   .event-countdown-clock strong { font-size: 54px; }
-  .event-countdown-clock span { margin-top: 9px; font-size: 9px; }
-  .event-countdown-copy { padding: 25px 20px; }
+  .event-countdown-clock span { font-size: 9px; }
+  .event-countdown-clock .event-countdown-remaining { margin-bottom: 8px; }
+  .event-countdown-clock [data-countdown-unit] { margin-top: 9px; }
+  .event-countdown-copy { padding: 25px 68px 25px 20px; }
   .event-countdown-copy h3 { font-size: clamp(32px, 11vw, 48px); }
+  .event-countdown-copy .event-countdown-details { margin-top: 10px; font-size: 10px; line-height: 1.5; }
+  .event-countdown-code { right: 12px; width: 44px; gap: 6px; }
+  .event-countdown-code img { width: 44px; height: 44px; }
+  .event-countdown-barcode { width: 44px; height: 64px; }
+  .event-countdown-barcode svg { width: 35px; height: 64px; }
   .event-overseas-badge { width: 30px; height: 30px; }
   .event-timeline-year { margin-left: 6px; }
   .event-timeline-scroll { overflow-x: auto; padding-bottom: 16px; }

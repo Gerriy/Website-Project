@@ -218,11 +218,13 @@ document.querySelectorAll('[data-hero-stage]').forEach((stage) => {
 document.querySelectorAll('[data-event-timeline]').forEach((timeline) => {
   const cards = Array.from(timeline.querySelectorAll('[data-event-card]'));
   const countdown = timeline.querySelector('[data-event-countdown]');
+  const countdownPrefix = countdown?.querySelector('[data-countdown-prefix]');
   const countdownValue = countdown?.querySelector('[data-countdown-value]');
   const countdownUnit = countdown?.querySelector('[data-countdown-unit]');
   const countdownKicker = countdown?.querySelector('[data-countdown-kicker]');
   const countdownName = countdown?.querySelector('[data-countdown-name]');
-  const countdownDate = countdown?.querySelector('[data-countdown-date]');
+  const countdownDetails = countdown?.querySelector('[data-countdown-details]');
+  const countdownCode = countdown?.querySelector('[data-countdown-code]');
   const countdownAccessible = countdown?.querySelector('[data-countdown-accessible]');
   const countdownOverseas = countdown?.querySelector('[data-countdown-overseas]');
   const now = new Date();
@@ -263,23 +265,28 @@ document.querySelectorAll('[data-event-timeline]').forEach((timeline) => {
   });
 
   const selectedEntry = liveEntry ?? nextEntry ?? tbaEntry;
-  if (selectedEntry && countdownValue && countdownUnit && countdownName && countdownDate) {
+  if (selectedEntry && countdownValue && countdownUnit && countdownName && countdownDetails) {
     const selectedEvent = selectedEntry.card;
     const eventName = selectedEvent.dataset.eventName ?? '下一個場次';
     const eventDate = selectedEvent.dataset.eventDate ?? '日期待定';
+    const eventLocation = selectedEvent.dataset.eventLocation ?? '';
+    const eventBooth = selectedEvent.dataset.eventBooth ?? '';
     const start = selectedEntry.start;
 
     countdownName.textContent = eventName;
-    countdownDate.textContent = eventDate;
+    countdownDetails.textContent = [eventDate, eventLocation, eventBooth].filter(Boolean).join(' · ');
     countdownOverseas?.classList.toggle('is-hidden', selectedEvent.dataset.eventOverseas !== 'true');
+    countdownCode?.classList.toggle('is-hidden', selectedEvent.dataset.eventId !== 'nice2');
 
     if (liveEntry) {
+      countdownPrefix?.classList.add('is-hidden');
       countdownValue.textContent = 'NOW';
       countdownUnit.textContent = '進行中';
       if (countdownKicker) countdownKicker.textContent = '現正舉行';
       if (countdownAccessible) countdownAccessible.textContent = `${eventName} 現正舉行`;
     } else if (start) {
       const daysRemaining = Math.max(0, Math.ceil((start.getTime() - now.getTime()) / 86_400_000));
+      countdownPrefix?.classList.toggle('is-hidden', daysRemaining === 0);
       countdownValue.textContent = String(daysRemaining);
       countdownUnit.textContent = daysRemaining === 0 ? '今天' : '天';
       if (countdownKicker) countdownKicker.textContent = '下一站';
@@ -289,6 +296,7 @@ document.querySelectorAll('[data-event-timeline]').forEach((timeline) => {
           : `距離 ${eventName} 尚餘 ${daysRemaining} 天`;
       }
     } else {
+      countdownPrefix?.classList.add('is-hidden');
       countdownValue.textContent = 'TBA';
       countdownUnit.textContent = '日期';
       if (countdownKicker) countdownKicker.textContent = '下一站';
