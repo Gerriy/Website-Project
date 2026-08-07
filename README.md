@@ -1,6 +1,6 @@
 # Masta Dan website
 
-Astro-based static website for Masta Dan, prepared for GitHub Pages and Shopify commerce. The live shop currently uses Shopify Buy Button, while a hidden Storefront API lab route is being built with a small React island for product search, modal, cart and checkout state.
+Astro-based static website for Masta Dan, prepared for GitHub Pages and Shopify commerce. The live shop uses Shopify's Storefront API through a React island for product search, product details, market-aware pricing, cart and checkout state.
 
 ## Requirements
 
@@ -97,6 +97,23 @@ Recommended Shopify custom app setup:
 - Rotate the token if it is accidentally over-scoped or exposed in the wrong place.
 
 For GitHub Pages deployment, add `PUBLIC_SHOPIFY_STOREFRONT_TOKEN` as a GitHub Actions repository Secret. The workflow already supplies the shop domain and API version.
+
+### Market-aware pricing
+
+- Hong Kong (`HK`) is the fallback market and displays Shopify-returned HKD prices as `HK$`.
+- Taiwan (`TW`) displays Shopify-returned fixed TWD catalogue prices as `NT$`; the frontend never converts HKD prices.
+- A saved manual market selection takes priority over automatic detection.
+- Without a saved selection, the storefront selects Taiwan for an `Asia/Taipei` browser timezone or a browser locale with the `TW` region. All other or unknown cases fall back to Hong Kong.
+- Product queries use Shopify's `@inContext(country: ...)`, while carts use the matching `buyerIdentity.countryCode`. Changing markets updates the existing cart and checkout context.
+
+For deterministic local testing without a VPN, use either URL after starting the development server:
+
+```text
+http://localhost:4321/shop/?market=TW
+http://localhost:4321/shop/?market=HK
+```
+
+The query-string override is accepted only on `localhost`, `127.0.0.1`, or `::1` and doesn't overwrite the saved manual preference.
 
 ## GitHub Pages deployment
 

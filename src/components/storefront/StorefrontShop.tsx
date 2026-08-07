@@ -9,6 +9,7 @@ import {
   filterProductsLocally,
   isStorefrontConfigured,
   removeCartLine,
+  updateCartBuyerIdentity,
   updateCartLine,
   type Cart,
   type Product,
@@ -16,6 +17,16 @@ import {
   type StorefrontConfig,
   type StorefrontCountryCode,
 } from '../../lib/shopifyStorefront';
+import {
+  DEFAULT_STOREFRONT_COUNTRY,
+  MARKET_STORAGE_KEY,
+  STOREFRONT_MARKETS,
+  clearStoredCartId,
+  formatStorefrontMoney,
+  persistCartId,
+  readStoredCartId,
+  resolveInitialStorefrontCountry,
+} from '../../lib/storefrontMarkets';
 
 interface FilterItem {
   slug: string;
@@ -33,47 +44,18 @@ interface StorefrontShopProps {
 
 type FilterMode = 'theme' | 'creator';
 
-const CART_STORAGE_KEY = 'masta-dan-storefront-cart-id';
-const MARKET_STORAGE_KEY = 'masta-dan-storefront-country';
 const PAGE_SIZE = 24;
 const FILTERED_SEARCH_SIZE = 100;
-
-const MARKETS: Array<{
-  countryCode: StorefrontCountryCode;
-  countryLabel: string;
-  currencyLabel: string;
-}> = [
-  { countryCode: 'HK', countryLabel: '香港', currencyLabel: 'HKD' },
-  { countryCode: 'TW', countryLabel: 'NiCE 場取', currencyLabel: 'TWD' },
-];
-
-function cartStorageKey(countryCode: StorefrontCountryCode) {
-  return `${CART_STORAGE_KEY}-${countryCode.toLowerCase()}`;
-}
-
-function formatMoney(money?: { amount: string; currencyCode: string }) {
-  if (!money) return '';
-  const amount = Number(money.amount);
-  if (Number.isNaN(amount)) return `${money.currencyCode} ${money.amount}`;
-
-  const formattedAmount = new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(amount);
-  const currencyLabel = money.currencyCode === 'HKD' ? 'HK$' : money.currencyCode === 'TWD' ? 'NT$' : money.currencyCode;
-
-  return `${currencyLabel}${formattedAmount}`;
-}
 
 function formatProductPrice(product: Product) {
   const min = product.priceRange.minVariantPrice;
   const max = product.priceRange.maxVariantPrice;
 
   if (min.amount === max.amount && min.currencyCode === max.currencyCode) {
-    return formatMoney(min);
+    return formatStorefrontMoney(min);
   }
 
-  return `${formatMoney(min)} – ${formatMoney(max)}`;
+  return `${formatStorefrontMoney(min)} – ${formatStorefrontMoney(max)}`;
 }
 
 function firstAvailableVariant(product: Product) {
@@ -108,7 +90,7 @@ export default function StorefrontShop({
   downIconSrc,
 }: StorefrontShopProps) {
   const [filterMode, setFilterModeState] = useState<FilterMode>('theme');
-  const [countryCode, setCountryCode] = useState<StorefrontCountryCode>('HK');
+  const [countryCode, setCountryCode] = useState<StorefrontCountryCode>(DEFAULT_STOREFRONT_COUNTRY);
   const [marketReady, setMarketReady] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [selectedSlug, setSelectedSlug] = useState('all');
@@ -132,6 +114,7 @@ export default function StorefrontShop({
   const [cartBusy, setCartBusy] = useState(false);
   const [cartMessage, setCartMessage] = useState('');
   const productRequestId = useRef(0);
+  const cartInitialized = useRef(false);
 
   const filterSets = useMemo(
     () => ({
@@ -148,8 +131,14 @@ export default function StorefrontShop({
   const configured = isStorefrontConfigured(config);
 
   useEffect(() => {
-    const storedCountry = window.localStorage.getItem(MARKET_STORAGE_KEY);
-    if (storedCountry === 'HK' || storedCountry === 'TW') setCountryCode(storedCountry);
+    const detectedCountry = resolveInitialStorefrontCountry({
+      search: window.location.search,
+      hostname: window.location.hostname,
+      storedCountry: window.localStorage.getItem(MARKET_STORAGE_KEY),
+      languages: navigator.languages,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
+    setCountryCode(detectedCountry);
     setMarketReady(true);
   }, []);
 
@@ -253,33 +242,38 @@ export default function StorefrontShop({
   }, [loadProducts]);
 
   useEffect(() => {
-    if (!configured || !marketReady) return;
+    if (!configured || !marketReady || cartInitialized.current) return;
+    cartInitialized.current = true;
     let cancelled = false;
-    const storageKey = cartStorageKey(countryCode);
-    const marketCartId = window.localStorage.getItem(storageKey);
-    const legacyCartId = countryCode === 'HK' ? window.localStorage.getItem(CART_STORAGE_KEY) : null;
-    const storedCartId = marketCartId || legacyCartId;
+    const storedCartId = readStoredCartId(window.localStorage, countryCode);
     setCart(null);
     if (!storedCartId) return;
 
-    fetchCart(config, storedCartId)
-      .then((loadedCart) => {
+    const loadCart = async () => {
+      try {
+        let loadedCart = await fetchCart(config, storedCartId);
         if (cancelled) return;
         if (!loadedCart) {
-          window.localStorage.removeItem(storageKey);
-          if (legacyCartId) window.localStorage.removeItem(CART_STORAGE_KEY);
+          clearStoredCartId(window.localStorage);
           return;
         }
-        window.localStorage.setItem(storageKey, loadedCart.id);
-        if (legacyCartId) window.localStorage.removeItem(CART_STORAGE_KEY);
-        setCart(loadedCart);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          window.localStorage.removeItem(storageKey);
-          if (legacyCartId) window.localStorage.removeItem(CART_STORAGE_KEY);
+
+        if (loadedCart.buyerIdentityCountryCode !== countryCode) {
+          loadedCart = await updateCartBuyerIdentity(config, loadedCart.id, countryCode);
         }
-      });
+        if (cancelled) return;
+
+        persistCartId(window.localStorage, loadedCart.id);
+        setCart(loadedCart);
+      } catch {
+        if (!cancelled) {
+          clearStoredCartId(window.localStorage);
+          setCartMessage('原有購物車未能切換至目前地區，請重新加入商品。');
+        }
+      }
+    };
+
+    loadCart();
 
     return () => {
       cancelled = true;
@@ -319,14 +313,28 @@ export default function StorefrontShop({
     setDropdownOpen(false);
   };
 
-  const selectMarket = (nextCountryCode: StorefrontCountryCode) => {
-    if (nextCountryCode === countryCode) return;
+  const selectMarket = async (nextCountryCode: StorefrontCountryCode) => {
+    if (nextCountryCode === countryCode || cartBusy) return;
+    const previousCountryCode = countryCode;
     window.localStorage.setItem(MARKET_STORAGE_KEY, nextCountryCode);
     setCountryCode(nextCountryCode);
-    setCart(null);
     setCartOpen(false);
     setCartMessage('');
     closeProduct();
+
+    if (!cart) return;
+    setCartBusy(true);
+    try {
+      const updatedCart = await updateCartBuyerIdentity(config, cart.id, nextCountryCode);
+      persistCartId(window.localStorage, updatedCart.id);
+      setCart(updatedCart);
+    } catch (cartError) {
+      window.localStorage.setItem(MARKET_STORAGE_KEY, previousCountryCode);
+      setCountryCode(previousCountryCode);
+      setCartMessage(cartError instanceof Error ? cartError.message : '購物車未能切換地區，請稍後再試。');
+    } finally {
+      setCartBusy(false);
+    }
   };
 
   const openProduct = (product: Product) => {
@@ -346,7 +354,7 @@ export default function StorefrontShop({
   };
 
   const persistCart = (nextCart: Cart) => {
-    window.localStorage.setItem(cartStorageKey(countryCode), nextCart.id);
+    persistCartId(window.localStorage, nextCart.id);
     setCart(nextCart);
   };
 
@@ -369,7 +377,7 @@ export default function StorefrontShop({
       closeProduct();
     } catch {
       try {
-        window.localStorage.removeItem(cartStorageKey(countryCode));
+        clearStoredCartId(window.localStorage);
         const nextCart = await createCart(config, line, countryCode);
         persistCart(nextCart);
         setCartOpen(true);
@@ -404,20 +412,44 @@ export default function StorefrontShop({
     <section className="section shell shopify-buy-section storefront-shop" aria-label="Storefront API shopping products">
       <div className="shop-filter-panel reveal is-visible" aria-label="Shop filters">
         <div className="storefront-market-row">
-          <span className="storefront-market-caption">價格</span>
+          <span className="storefront-market-caption">地區</span>
           <div className="storefront-market-switch" role="group" aria-label="選擇地區及貨幣">
-            {MARKETS.map((market) => (
+            {STOREFRONT_MARKETS.map((market) => (
               <button
                 key={market.countryCode}
+                className="storefront-market-option"
                 type="button"
                 aria-pressed={countryCode === market.countryCode}
-                disabled={!marketReady}
+                disabled={!marketReady || cartBusy}
                 onClick={() => selectMarket(market.countryCode)}
               >
                 <span>{market.countryLabel}</span>
                 <strong>{market.currencyLabel}</strong>
               </button>
             ))}
+          </div>
+        </div>
+
+        <div
+          className={`storefront-market-notice${countryCode === 'TW' ? ' is-visible' : ''}`}
+          role="note"
+          aria-hidden={countryCode !== 'TW'}
+        >
+          <div>
+            <p>
+              注意：臺幣價目表目前只供用作 NiCE2 場取。香港地區用家請選擇
+              <button
+                className="storefront-market-option storefront-market-notice-action"
+                type="button"
+                disabled={countryCode !== 'TW' || !marketReady || cartBusy}
+                tabIndex={countryCode === 'TW' ? 0 : -1}
+                onClick={() => selectMarket('HK')}
+              >
+                <span>香港</span>
+                <strong>HK$</strong>
+              </button>
+              。
+            </p>
           </div>
         </div>
 
@@ -551,7 +583,7 @@ export default function StorefrontShop({
             <div className="storefront-modal-copy">
               <h2 id="storefront-product-title">{activeProduct.title}</h2>
               <ProductTagList tags={activeProduct.tags} />
-              <p className="storefront-price">{selectedVariant ? formatMoney(selectedVariant.price) : formatProductPrice(activeProduct)}</p>
+              <p className="storefront-price">{selectedVariant ? formatStorefrontMoney(selectedVariant.price) : formatProductPrice(activeProduct)}</p>
               {activeProduct.descriptionHtml ? (
                 <div className="storefront-description" dangerouslySetInnerHTML={{ __html: activeProduct.descriptionHtml }} />
               ) : (
@@ -624,7 +656,7 @@ export default function StorefrontShop({
                   <div>
                     <h3>{line.title}</h3>
                     {line.variantTitle && <p>{line.variantTitle}</p>}
-                    <strong>{formatMoney(line.lineTotal)}</strong>
+                    <strong>{formatStorefrontMoney(line.lineTotal)}</strong>
                     <div className="storefront-cart-qty">
                       <button type="button" disabled={cartBusy} onClick={() => changeCartQuantity(line.id, line.quantity - 1)}>
                         −
@@ -648,7 +680,7 @@ export default function StorefrontShop({
           <div className="storefront-cart-footer">
             <div>
               <span>小計</span>
-              <strong>{formatMoney(cart?.subtotal)}</strong>
+              <strong>{formatStorefrontMoney(cart?.subtotal)}</strong>
             </div>
             <a className={`primary-button${!cart?.checkoutUrl ? ' is-disabled' : ''}`} href={cart?.checkoutUrl || '#'} rel="noopener noreferrer">
               結帳

@@ -69,6 +69,7 @@ export interface Cart {
   totalQuantity: number;
   subtotal: Money;
   lines: CartLine[];
+  buyerIdentityCountryCode?: string | null;
 }
 
 interface GraphQLErrorPayload {
@@ -126,6 +127,9 @@ const CART_FIELDS = `
   id
   checkoutUrl
   totalQuantity
+  buyerIdentity {
+    countryCode
+  }
   cost {
     subtotalAmount { amount currencyCode }
   }
@@ -341,6 +345,7 @@ function normalizeCart(cart?: any): Cart | null {
     checkoutUrl: cart.checkoutUrl,
     totalQuantity: cart.totalQuantity || 0,
     subtotal: cart.subtotal || cart.cost?.subtotalAmount,
+    buyerIdentityCountryCode: cart.buyerIdentity?.countryCode || null,
     lines:
       cart.lines?.nodes?.map((line: any) => {
         const variant = line.merchandise;
@@ -392,6 +397,32 @@ export async function createCart(
   assertNoUserErrors(data.cartCreate.userErrors);
   const cart = normalizeCart(data.cartCreate.cart);
   if (!cart) throw new Error('Cart could not be created.');
+  return cart;
+}
+
+export async function updateCartBuyerIdentity(
+  config: StorefrontConfig,
+  cartId: string,
+  countryCode: StorefrontCountryCode,
+): Promise<Cart> {
+  const query = `
+    mutation CartBuyerIdentityUpdate($cartId: ID!, $buyerIdentity: CartBuyerIdentityInput!) {
+      cartBuyerIdentityUpdate(cartId: $cartId, buyerIdentity: $buyerIdentity) {
+        cart { ${CART_FIELDS} }
+        userErrors { field message }
+      }
+    }
+  `;
+  const data = await storefrontRequest<{
+    cartBuyerIdentityUpdate: { cart?: any; userErrors: UserError[] };
+  }>(config, query, {
+    cartId,
+    buyerIdentity: { countryCode },
+  });
+
+  assertNoUserErrors(data.cartBuyerIdentityUpdate.userErrors);
+  const cart = normalizeCart(data.cartBuyerIdentityUpdate.cart);
+  if (!cart) throw new Error('Cart market could not be updated.');
   return cart;
 }
 

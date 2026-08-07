@@ -25,6 +25,7 @@ export const themeCollections: ShopCollection[] = [
   { slug: 'blue-archive', label: '蔚藍檔案', collectionId: '319233294383' },
   { slug: 'monster-hunter', label: '魔物獵人', collectionId: '319252561967' },
   { slug: 'dungeon-meshi', label: '迷宮飯', collectionId: '319252627503' },
+  { slug: 'tens', label: '轉生史萊姆', collectionId: '321754693679' },
   { slug: 'splatoon', label: '斯普拉遁', collectionId: '319252660271' },
   {
     slug: 'legend-of-zelda',

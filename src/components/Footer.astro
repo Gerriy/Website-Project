@@ -1,6 +1,8 @@
 ---
 import { siteCopy } from '../data/siteCopy';
 import { withBase } from '../utils/paths';
+
+const termsHref = withBase('terms/');
 ---
 
 <footer class="site-footer">
@@ -23,5 +25,8 @@ import { withBase } from '../utils/paths';
     </div>
     <p class="footer-message">{siteCopy.footer.message}</p>
   </div>
-  <div class="shell footer-bottom">© <span data-year></span> {siteCopy.footer.copyrightSuffix}</div>
+  <div class="shell footer-bottom">
+    <span>© <span data-year></span> {siteCopy.footer.copyrightSuffix}</span>
+    <a class="footer-legal-link" href={termsHref}>Terms &amp; Conditions</a>
+  </div>
 </footer>

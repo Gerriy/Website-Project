@@ -25,7 +25,9 @@ import { siteCopy } from '../data/siteCopy';
           />
         </div>
         <div class="prose reveal" style="--delay: 100ms">
-          <p class="tc-placeholder">{siteCopy.homeAbout.traditionalChinese}</p>
+          <div class="tc-placeholder">
+            {siteCopy.homeAbout.traditionalChinese.map((paragraph) => <p>{paragraph}</p>)}
+          </div>
         </div>
       </div>
     </section>

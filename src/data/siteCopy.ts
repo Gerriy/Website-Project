@@ -4,7 +4,7 @@ export const siteCopy = {
     homeDescription:
       'Masta Dan — a Hong Kong creative team making original characters, stories and joyful things.',
     aboutTitle: 'About us — Masta Dan',
-    aboutDescription: 'Meet Masta Dan, a nine-person creative team from Hong Kong.',
+    aboutDescription: 'Meet Masta Dan, an eight-person creative team from Hong Kong.',
   },
   brand: {
     english: 'Masta Dan',
@@ -29,7 +29,10 @@ export const siteCopy = {
   },
   homeAbout: {
     heading: 'About us',
-    traditionalChinese: '「大家好！我地係今年2025正式成立嘅「大師團進度討伐組」，總共有5位繪師。上年大家亦參展過CP、RG等同人活動，我們取得了不少的成果和回憶！今年，我們決定拓展我們的創作範圍，推出更多新的同人本和商品。快啲嚟睇下我哋嘅IG，追蹤我哋最新嘅動向！我們將會不斷更新新的內容，包括創作過程、活動報告和限定商品的預告！我們衷心感謝大家的支持和鼓勵，讓我們能夠繼續創造更多-surprising作品！請繼續支持我們，讓我們一起創造更多美好的回憶！」',
+    traditionalChinese: [
+      '「大家好！我哋係2025年正式成立嘅「大師團進度討伐組」，有8位成員。上年大家亦參展過 CP、RG 等同人活動，留下咗好多成果同回憶！今年，我哋決定拓展創作範圍，推出更多新嘅同人本同商品。快啲嚟睇下我哋嘅IG，追蹤我哋最新嘅動向！',
+      '我哋會持續更新新內容，包括創作過程、活動花絮同限定商品預告！好多謝大家一直以嚟嘅支持同鼓勵，令我哋可以繼續創作更多充滿驚喜嘅作品。希望大家繼續陪住我哋，一齊創造更多美好回憶！」',
+    ],
   },
   members: {
     heading: 'Members',
@@ -42,7 +45,7 @@ export const siteCopy = {
   },
   contact: {
     heading: 'Contacts',
-    body: '追蹤我們的最新動向，看看全新的角色創作，以及我們接下來會製作甚麼。',
+    body: '追蹤我哋！睇下我哋下一站會去邊，仲有新品進度同最新消息 (｡•̀ᴗ-)✧',
     followLabel: 'Follow us',
     emailLabel: 'Email us',
     email: 'masterdlnm2025@gmail.com',
@@ -51,7 +54,7 @@ export const siteCopy = {
   about: {
     eyebrow: 'Our small but mighty party',
     heading: 'About Masta Dan',
-    intro: 'Nine makers. Many characters. One shared determination to turn delightful ideas into real things.',
+    intro: 'Eight makers. Many characters. One shared determination to turn delightful ideas into real things.',
     storyKicker: 'Our story',
     storyHeading: 'A creative group in progress',
     storyLead:

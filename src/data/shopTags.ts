@@ -35,6 +35,7 @@ export const shopTagDefinitions: ShopTagDefinition[] = [
   { shopifyTag: 'BA', category: 'Theme', displayEn: 'Blue Archive', displayCn: '蔚藍檔案', color: '#55aee8' },
   { shopifyTag: 'MH', category: 'Theme', displayEn: 'Monster Hunter', displayCn: '魔物獵人', color: '#7d9b57' },
   { shopifyTag: 'DM', category: 'Theme', displayEn: 'Dungeon Meshi', displayCn: '迷宮飯', color: '#d8914f' },
+  { shopifyTag: 'TENS', category: 'Theme', displayEn: 'TENS', displayCn: '轉生史萊姆', color: '#79cbe8' },
   { shopifyTag: 'SPTN', category: 'Theme', displayEn: 'Splatoon', displayCn: '斯普拉遁', color: '#e84da1' },
   { shopifyTag: 'ZELD', category: 'Theme', displayEn: 'Legend of Zelda', displayCn: '薩爾達傳說', color: '#65b96d' },
   { shopifyTag: 'MYMU', category: 'Theme', displayEn: 'MygoMujica', displayCn: 'MyGO!!!!! / Ave Mujica', color: '#7768de' },
