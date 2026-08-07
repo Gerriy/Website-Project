@@ -166,6 +166,15 @@ button, input, textarea { font: inherit; }
 .shopify-shop-intro h2 { margin: 0; color: var(--blue); font-family: var(--display); font-size: clamp(34px, 5vw, 64px); font-weight: 900; line-height: 1; text-transform: uppercase; }
 .shopify-shop-intro p:not(.kicker) { max-width: 580px; margin: 18px auto 0; color: var(--muted); }
 .shop-filter-panel { margin: 0 auto 32px; padding: clamp(20px, 3vw, 30px); background: rgba(255,255,255,.62); border: 2px solid #fff; border-radius: 28px; box-shadow: 0 14px 40px rgba(53,98,150,.09); text-align: center; }
+.storefront-market-row { margin: 0 0 20px; padding: 0 0 16px; display: flex; align-items: center; justify-content: flex-end; gap: 9px; border-bottom: 1px solid rgba(78,152,239,.13); }
+.storefront-market-caption { color: var(--blue); font-size: 10px; font-weight: 900; letter-spacing: .08em; }
+.storefront-market-switch { flex: 0 0 auto; padding: 2px; display: grid; grid-template-columns: minmax(76px, auto) minmax(116px, auto); gap: 2px; background: transparent; border: 1px solid rgba(78,152,239,.2); border-radius: 999px; }
+.storefront-market-switch button { min-height: 34px; padding: 5px 11px; display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--blue); background: transparent; border: 0; border-radius: 999px; cursor: pointer; font-size: 11px; transition: color .18s ease, background .18s ease, box-shadow .18s ease, transform .18s ease; }
+.storefront-market-switch button:hover:not(:disabled):not([aria-pressed="true"]), .storefront-market-switch button:focus-visible:not([aria-pressed="true"]) { background: rgba(255,255,255,.72); outline: 0; transform: translateY(-1px); }
+.storefront-market-switch button[aria-pressed="true"] { color: var(--blue); background: rgba(78,152,239,.14); box-shadow: inset 0 0 0 1px rgba(78,152,239,.12); }
+.storefront-market-switch button:disabled { cursor: wait; opacity: .6; }
+.storefront-market-switch button span, .storefront-market-switch button strong { white-space: nowrap; }
+.storefront-market-switch button strong { font-size: 10px; font-weight: 900; }
 .shop-filter-dropdown { position: relative; z-index: 5; width: min(320px, 100%); margin: 0 auto 22px; }
 .shop-filter-trigger { position: relative; width: 100%; min-height: 58px; padding: 0 62px 0 34px; color: #fff; background: var(--blue); border: 5px solid #d3e9ff; border-radius: 999px; cursor: pointer; font-family: var(--display); font-size: clamp(24px, 3vw, 36px); font-weight: 900; letter-spacing: -.03em; line-height: 1; text-align: center; box-shadow: 0 8px 0 rgba(78,152,239,.14); transition: transform .18s ease, box-shadow .18s ease, background .18s ease; }
 .shop-filter-trigger:hover, .shop-filter-trigger:focus-visible, .shop-filter-dropdown.is-open .shop-filter-trigger { background: #4792e8; transform: translateY(-2px); box-shadow: 0 11px 0 rgba(78,152,239,.11); outline: 0; }
@@ -536,6 +545,8 @@ button, input, textarea { font: inherit; }
   .storefront-cart-toggle { right: 16px; bottom: 16px; }
   .storefront-cart-drawer { width: min(390px, 100%); padding: 22px 18px; }
   .shopify-placeholder { align-items: flex-start; }
+  .storefront-market-row { justify-content: center; }
+  .storefront-market-switch button { padding-inline: 9px; }
   .shop-filter-dropdown { width: min(280px, 100%); }
   .shop-filter-trigger { min-height: 52px; padding-right: 54px; padding-left: 28px; border-width: 5px; font-size: clamp(24px, 8vw, 32px); }
   .shop-filter-trigger img { right: 13px; width: 28px; height: 28px; }

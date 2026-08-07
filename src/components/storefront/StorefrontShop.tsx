@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildProductTagBadges } from '../../data/shopTags';
 import {
   addCartLine,
@@ -14,6 +14,7 @@ import {
   type Product,
   type ProductVariant,
   type StorefrontConfig,
+  type StorefrontCountryCode,
 } from '../../lib/shopifyStorefront';
 
 interface FilterItem {
@@ -33,19 +34,35 @@ interface StorefrontShopProps {
 type FilterMode = 'theme' | 'creator';
 
 const CART_STORAGE_KEY = 'masta-dan-storefront-cart-id';
+const MARKET_STORAGE_KEY = 'masta-dan-storefront-country';
 const PAGE_SIZE = 24;
 const FILTERED_SEARCH_SIZE = 100;
+
+const MARKETS: Array<{
+  countryCode: StorefrontCountryCode;
+  countryLabel: string;
+  currencyLabel: string;
+}> = [
+  { countryCode: 'HK', countryLabel: '香港', currencyLabel: 'HKD' },
+  { countryCode: 'TW', countryLabel: 'NiCE 場取', currencyLabel: 'TWD' },
+];
+
+function cartStorageKey(countryCode: StorefrontCountryCode) {
+  return `${CART_STORAGE_KEY}-${countryCode.toLowerCase()}`;
+}
 
 function formatMoney(money?: { amount: string; currencyCode: string }) {
   if (!money) return '';
   const amount = Number(money.amount);
-  if (Number.isNaN(amount)) return `$${money.amount}`;
+  if (Number.isNaN(amount)) return `${money.currencyCode} ${money.amount}`;
 
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: money.currencyCode,
-    currencyDisplay: 'narrowSymbol',
+  const formattedAmount = new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(amount);
+  const currencyLabel = money.currencyCode === 'HKD' ? 'HK$' : money.currencyCode === 'TWD' ? 'NT$' : money.currencyCode;
+
+  return `${currencyLabel}${formattedAmount}`;
 }
 
 function formatProductPrice(product: Product) {
@@ -91,6 +108,8 @@ export default function StorefrontShop({
   downIconSrc,
 }: StorefrontShopProps) {
   const [filterMode, setFilterModeState] = useState<FilterMode>('theme');
+  const [countryCode, setCountryCode] = useState<StorefrontCountryCode>('HK');
+  const [marketReady, setMarketReady] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [selectedSlug, setSelectedSlug] = useState('all');
   const [searchInput, setSearchInput] = useState('');
@@ -112,6 +131,7 @@ export default function StorefrontShop({
   const [cartOpen, setCartOpen] = useState(false);
   const [cartBusy, setCartBusy] = useState(false);
   const [cartMessage, setCartMessage] = useState('');
+  const productRequestId = useRef(0);
 
   const filterSets = useMemo(
     () => ({
@@ -128,12 +148,20 @@ export default function StorefrontShop({
   const configured = isStorefrontConfigured(config);
 
   useEffect(() => {
+    const storedCountry = window.localStorage.getItem(MARKET_STORAGE_KEY);
+    if (storedCountry === 'HK' || storedCountry === 'TW') setCountryCode(storedCountry);
+    setMarketReady(true);
+  }, []);
+
+  useEffect(() => {
     const timeoutId = window.setTimeout(() => setSearchTerm(searchInput.trim()), 250);
     return () => window.clearTimeout(timeoutId);
   }, [searchInput]);
 
   const loadProducts = useCallback(
     async (after?: string | null, append = false) => {
+      if (!marketReady) return;
+
       if (!configured) {
         setProducts([]);
         setPageInfo({ hasNextPage: false, endCursor: null });
@@ -156,6 +184,7 @@ export default function StorefrontShop({
       append ? setLoadingMore(true) : setLoading(true);
       setError('');
       setStatus(searchTerm ? '搜尋中…' : '商品載入中…');
+      const requestId = ++productRequestId.current;
 
       try {
         const result =
@@ -164,6 +193,7 @@ export default function StorefrontShop({
                 first: PAGE_SIZE,
                 after,
                 search: searchTerm,
+                countryCode,
               })
             : searchTerm
               ? (() => null)()
@@ -171,9 +201,11 @@ export default function StorefrontShop({
                   collectionId: currentFilter.collectionId || '',
                   first: PAGE_SIZE,
                   after,
+                  countryCode,
                 });
 
         if (result) {
+          if (requestId !== productRequestId.current) return;
           setProducts((current) => (append ? [...current, ...result.products] : result.products));
           setPageInfo(result.pageInfo);
           setStatus(result.products.length ? '' : '沒有找到商品');
@@ -183,22 +215,27 @@ export default function StorefrontShop({
         const collectionResult = await fetchCollectionProducts(config, {
           collectionId: currentFilter.collectionId || '',
           first: FILTERED_SEARCH_SIZE,
+          countryCode,
         });
+        if (requestId !== productRequestId.current) return;
         const filteredProducts = filterProductsLocally(collectionResult.products, searchTerm);
         setProducts(filteredProducts);
         setPageInfo({ hasNextPage: false, endCursor: null });
         setStatus(filteredProducts.length ? '' : '沒有找到商品');
       } catch (shopifyError) {
+        if (requestId !== productRequestId.current) return;
         setProducts([]);
         setPageInfo({ hasNextPage: false, endCursor: null });
         setStatus('');
         setError(shopifyError instanceof Error ? shopifyError.message : '商品未能載入，請稍後再試。');
       } finally {
-        setLoading(false);
-        setLoadingMore(false);
+        if (requestId === productRequestId.current) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
       }
     },
-    [activeFilter, config, configured, isAllFilter, searchTerm],
+    [activeFilter, config, configured, countryCode, isAllFilter, marketReady, searchTerm],
   );
 
   useEffect(() => {
@@ -216,20 +253,38 @@ export default function StorefrontShop({
   }, [loadProducts]);
 
   useEffect(() => {
-    if (!configured) return;
-    const storedCartId = window.localStorage.getItem(CART_STORAGE_KEY);
+    if (!configured || !marketReady) return;
+    let cancelled = false;
+    const storageKey = cartStorageKey(countryCode);
+    const marketCartId = window.localStorage.getItem(storageKey);
+    const legacyCartId = countryCode === 'HK' ? window.localStorage.getItem(CART_STORAGE_KEY) : null;
+    const storedCartId = marketCartId || legacyCartId;
+    setCart(null);
     if (!storedCartId) return;
 
     fetchCart(config, storedCartId)
       .then((loadedCart) => {
+        if (cancelled) return;
         if (!loadedCart) {
-          window.localStorage.removeItem(CART_STORAGE_KEY);
+          window.localStorage.removeItem(storageKey);
+          if (legacyCartId) window.localStorage.removeItem(CART_STORAGE_KEY);
           return;
         }
+        window.localStorage.setItem(storageKey, loadedCart.id);
+        if (legacyCartId) window.localStorage.removeItem(CART_STORAGE_KEY);
         setCart(loadedCart);
       })
-      .catch(() => window.localStorage.removeItem(CART_STORAGE_KEY));
-  }, [config, configured]);
+      .catch(() => {
+        if (!cancelled) {
+          window.localStorage.removeItem(storageKey);
+          if (legacyCartId) window.localStorage.removeItem(CART_STORAGE_KEY);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [config, configured, countryCode, marketReady]);
 
   useEffect(() => {
     window.dispatchEvent(
@@ -264,6 +319,16 @@ export default function StorefrontShop({
     setDropdownOpen(false);
   };
 
+  const selectMarket = (nextCountryCode: StorefrontCountryCode) => {
+    if (nextCountryCode === countryCode) return;
+    window.localStorage.setItem(MARKET_STORAGE_KEY, nextCountryCode);
+    setCountryCode(nextCountryCode);
+    setCart(null);
+    setCartOpen(false);
+    setCartMessage('');
+    closeProduct();
+  };
+
   const openProduct = (product: Product) => {
     const variant = firstAvailableVariant(product);
     const image = variant?.image?.url || product.images[0]?.url || product.featuredImage?.url || '';
@@ -281,7 +346,7 @@ export default function StorefrontShop({
   };
 
   const persistCart = (nextCart: Cart) => {
-    window.localStorage.setItem(CART_STORAGE_KEY, nextCart.id);
+    window.localStorage.setItem(cartStorageKey(countryCode), nextCart.id);
     setCart(nextCart);
   };
 
@@ -298,14 +363,14 @@ export default function StorefrontShop({
     try {
       const nextCart = cart
         ? await addCartLine(config, cart.id, line)
-        : await createCart(config, line);
+        : await createCart(config, line, countryCode);
       persistCart(nextCart);
       setCartOpen(true);
       closeProduct();
     } catch {
       try {
-        window.localStorage.removeItem(CART_STORAGE_KEY);
-        const nextCart = await createCart(config, line);
+        window.localStorage.removeItem(cartStorageKey(countryCode));
+        const nextCart = await createCart(config, line, countryCode);
         persistCart(nextCart);
         setCartOpen(true);
         closeProduct();
@@ -338,6 +403,24 @@ export default function StorefrontShop({
   return (
     <section className="section shell shopify-buy-section storefront-shop" aria-label="Storefront API shopping products">
       <div className="shop-filter-panel reveal is-visible" aria-label="Shop filters">
+        <div className="storefront-market-row">
+          <span className="storefront-market-caption">價格</span>
+          <div className="storefront-market-switch" role="group" aria-label="選擇地區及貨幣">
+            {MARKETS.map((market) => (
+              <button
+                key={market.countryCode}
+                type="button"
+                aria-pressed={countryCode === market.countryCode}
+                disabled={!marketReady}
+                onClick={() => selectMarket(market.countryCode)}
+              >
+                <span>{market.countryLabel}</span>
+                <strong>{market.currencyLabel}</strong>
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className={`shop-filter-dropdown${dropdownOpen ? ' is-open' : ''}`} data-shop-filter-dropdown>
           <button
             className="shop-filter-trigger"

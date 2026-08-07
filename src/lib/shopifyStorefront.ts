@@ -4,6 +4,8 @@ export interface StorefrontConfig {
   apiVersion: string;
 }
 
+export type StorefrontCountryCode = 'HK' | 'TW';
+
 export interface Money {
   amount: string;
   currencyCode: string;
@@ -246,10 +248,11 @@ function normalizeProductConnection(connection: {
 
 export async function fetchGlobalProducts(
   config: StorefrontConfig,
-  options: { first?: number; after?: string | null; search?: string } = {},
+  options: { first?: number; after?: string | null; search?: string; countryCode: StorefrontCountryCode },
 ): Promise<ProductConnectionResult> {
   const query = `
-    query Products($first: Int!, $after: String, $query: String) {
+    query Products($first: Int!, $after: String, $query: String, $country: CountryCode!)
+      @inContext(country: $country) {
       products(first: $first, after: $after, query: $query) {
         nodes { ${PRODUCT_FIELDS} }
         pageInfo { hasNextPage endCursor }
@@ -264,6 +267,7 @@ export async function fetchGlobalProducts(
       first: options.first || 24,
       after: options.after || null,
       query: options.search?.trim() || null,
+      country: options.countryCode,
     },
   );
 
@@ -272,10 +276,16 @@ export async function fetchGlobalProducts(
 
 export async function fetchCollectionProducts(
   config: StorefrontConfig,
-  options: { collectionId: string; first?: number; after?: string | null },
+  options: {
+    collectionId: string;
+    first?: number;
+    after?: string | null;
+    countryCode: StorefrontCountryCode;
+  },
 ): Promise<ProductConnectionResult> {
   const query = `
-    query CollectionProducts($id: ID!, $first: Int!, $after: String) {
+    query CollectionProducts($id: ID!, $first: Int!, $after: String, $country: CountryCode!)
+      @inContext(country: $country) {
       node(id: $id) {
         ... on Collection {
           products(first: $first, after: $after) {
@@ -293,6 +303,7 @@ export async function fetchCollectionProducts(
     id: collectionIdToGid(options.collectionId),
     first: options.first || 24,
     after: options.after || null,
+    country: options.countryCode,
   });
 
   if (!data.node?.products) {
@@ -359,6 +370,7 @@ export async function fetchCart(config: StorefrontConfig, cartId: string): Promi
 export async function createCart(
   config: StorefrontConfig,
   line?: { merchandiseId: string; quantity: number },
+  countryCode: StorefrontCountryCode = 'HK',
 ): Promise<Cart> {
   const query = `
     mutation CartCreate($input: CartInput!) {
@@ -371,7 +383,10 @@ export async function createCart(
   const data = await storefrontRequest<{
     cartCreate: { cart?: any; userErrors: UserError[] };
   }>(config, query, {
-    input: line ? { lines: [line] } : {},
+    input: {
+      buyerIdentity: { countryCode },
+      ...(line ? { lines: [line] } : {}),
+    },
   });
 
   assertNoUserErrors(data.cartCreate.userErrors);
