@@ -48,5 +48,13 @@ const { title, description, page, paperMain = false, robots } = Astro.props;
     <script>
       import '../scripts/site.js';
     </script>
+    <!-- Cloudflare Web Analytics -->
+    <script
+      is:inline
+      type="module"
+      src="https://static.cloudflareinsights.com/beacon.min.js"
+      data-cf-beacon='{"token":"ed4d1d9fb2044d3f8b4399e408adbf13"}'
+    ></script>
+    <!-- End Cloudflare Web Analytics -->
   </body>
 </html>
