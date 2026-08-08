@@ -37,6 +37,6 @@ export const themeCollections: ShopCollection[] = [
   { slug: 'vocaloid', label: 'VOCALOID', snippetPath: '/shopify-snippets/vocaloid.html' },
   { slug: 'pokemon', label: '寶可夢', collectionId: '319252922415' },
   { slug: 'elden-ring', label: '艾爾登法環', collectionId: '319252987951' },
-  { slug: 'ffxiv', label: '最終幻想14', snippetPath: '/shopify-snippets/ffxiv.html' },
+  { slug: 'ffxiv', label: '最終幻想14', collectionId: '319253020719' },
   { slug: 'vtuber', label: 'Vtuber', collectionId: '319253053487' },
 ];
