@@ -394,6 +394,7 @@ button, input, textarea { font: inherit; }
 .event-cheki:focus-visible { outline: 3px solid rgba(78,152,239,.7); outline-offset: 5px; }
 .event-cheki--rg33 { --cheki-rotation: -4deg; }
 .event-cheki--acghk-2026 { --cheki-rotation: 3deg; }
+.event-cheki--nice2 { --cheki-rotation: -2deg; }
 .has-cheki-viewer { overflow: hidden; }
 .event-cheki-viewer { width: 100vw; max-width: none; height: 100dvh; max-height: none; inset: 0; margin: 0; padding: clamp(62px, 8vh, 92px) 6vw 38px; place-items: center; overflow: hidden; color: #fff; background: transparent; border: 0; }
 .event-cheki-viewer[open] { display: grid; }

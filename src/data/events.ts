@@ -47,6 +47,8 @@ export const creatorEvents: CreatorEvent[] = [
     location: '台北市南港展覽館 一館 一樓',
     booth: '攤位：L47–L48',
     isOverseas: true,
+    photo: 'assets/images/events/nice2.webp',
+    photoAlt: 'Masta Dan team and booth display at NiCE2',
   },
   {
     id: 'ffk19',
