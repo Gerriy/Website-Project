@@ -20,7 +20,7 @@ const initialDays = initialFeaturedEvent?.startDate
   : null;
 const formatEventDetails = (event?: (typeof creatorEvents)[number]) =>
   event
-    ? [event.dateLabel, event.location, event.booth?.replace(/^攤位：/, '')].filter(Boolean).join(' · ')
+    ? [event.dateLabel, event.location, event.booth?.replace(/^攤位：/, ''), event.note].filter(Boolean).join(' · ')
     : '日期待定';
 const barcodeValue = '20260815';
 const code39Patterns: Record<string, string> = {
@@ -114,6 +114,7 @@ const initialStatus = (event: (typeof creatorEvents)[number]) => {
             data-event-date={event.dateLabel}
             data-event-location={event.location}
             data-event-booth={event.booth?.replace(/^攤位：/, '') ?? ''}
+            data-event-note={event.note ?? ''}
             data-event-overseas={event.isOverseas ? 'true' : 'false'}
             data-event-start={event.startDate}
             data-event-end={event.endDate}
@@ -134,6 +135,7 @@ const initialStatus = (event: (typeof creatorEvents)[number]) => {
               </div>
               <p class="event-location"><span aria-hidden="true"></span>{event.location}</p>
               {event.booth && <p class="event-booth">{event.booth}</p>}
+              {event.note && <p class="event-note">{event.note}</p>}
               {event.photo && (
                 <figure
                   class:list={['event-cheki', `event-cheki--${event.id}`]}

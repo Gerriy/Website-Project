@@ -271,10 +271,11 @@ document.querySelectorAll('[data-event-timeline]').forEach((timeline) => {
     const eventDate = selectedEvent.dataset.eventDate ?? '日期待定';
     const eventLocation = selectedEvent.dataset.eventLocation ?? '';
     const eventBooth = selectedEvent.dataset.eventBooth ?? '';
+    const eventNote = selectedEvent.dataset.eventNote ?? '';
     const start = selectedEntry.start;
 
     countdownName.textContent = eventName;
-    countdownDetails.textContent = [eventDate, eventLocation, eventBooth].filter(Boolean).join(' · ');
+    countdownDetails.textContent = [eventDate, eventLocation, eventBooth, eventNote].filter(Boolean).join(' · ');
     countdownOverseas?.classList.toggle('is-hidden', selectedEvent.dataset.eventOverseas !== 'true');
     countdownCode?.classList.toggle('is-hidden', selectedEvent.dataset.eventId !== 'nice2');
 

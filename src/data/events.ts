@@ -6,6 +6,7 @@ export interface CreatorEvent {
   endDate?: string;
   location: string;
   booth?: string;
+  note?: string;
   isOverseas?: boolean;
   photo?: string;
   photoAlt?: string;
@@ -48,11 +49,22 @@ export const creatorEvents: CreatorEvent[] = [
     isOverseas: true,
   },
   {
+    id: 'ffk19',
+    name: 'FFK19',
+    dateLabel: '2026年12月5–6日',
+    startDate: '2026-12-05T00:00:00+08:00',
+    endDate: '2026-12-06T23:59:59+08:00',
+    location: '高雄駁二藝術特區',
+    note: '預定參展！',
+    isOverseas: true,
+  },
+  {
     id: 'rg34',
     name: 'RG34',
-    dateLabel: '2026年12月24–25日',
-    startDate: '2026-12-24T00:00:00+08:00',
-    endDate: '2026-12-25T23:59:59+08:00',
-    location: '預定參展！',
+    dateLabel: '2026年12月25–26日',
+    startDate: '2026-12-25T00:00:00+08:00',
+    endDate: '2026-12-26T23:59:59+08:00',
+    location: 'AsiaWorld-Expo HALL 3–8',
+    note: '確定參展！',
   },
 ];
