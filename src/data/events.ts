@@ -45,7 +45,7 @@ export const creatorEvents: CreatorEvent[] = [
     startDate: '2026-08-15T00:00:00+08:00',
     endDate: '2026-08-15T23:59:59+08:00',
     location: '台北市南港展覽館 一館 一樓',
-    booth: '攤位：L47–L48',
+    booth: '攤位：L47-48',
     isOverseas: true,
     photo: 'assets/images/events/nice2.webp',
     photoAlt: 'Masta Dan team and booth display at NiCE2',
@@ -57,8 +57,10 @@ export const creatorEvents: CreatorEvent[] = [
     startDate: '2026-12-05T00:00:00+08:00',
     endDate: '2026-12-06T23:59:59+08:00',
     location: '高雄駁二藝術特區',
-    note: '預定參展！',
+    booth: '攤位：午09-10',
     isOverseas: true,
+    photo: 'assets/images/events/ffk19.jpg',
+    photoAlt: 'Colourful Masta Dan plush toys held up in front of Kaohsiung Station for FFK19',
   },
   {
     id: 'rg34',
@@ -67,6 +69,7 @@ export const creatorEvents: CreatorEvent[] = [
     startDate: '2026-12-25T00:00:00+08:00',
     endDate: '2026-12-26T23:59:59+08:00',
     location: 'AsiaWorld-Expo HALL 3–8',
+    booth: '攤位：O17-18',
     note: '確定參展！',
   },
 ];
