@@ -100,10 +100,8 @@ For GitHub Pages deployment, add `PUBLIC_SHOPIFY_STOREFRONT_TOKEN` as a GitHub A
 
 ### Market-aware pricing
 
-- Hong Kong (`HK`) is the fallback market and displays Shopify-returned HKD prices as `HK$`.
-- Taiwan (`TW`) displays Shopify-returned fixed TWD catalogue prices as `NT$`; the frontend never converts HKD prices.
-- A saved manual market selection takes priority over automatic detection.
-- Without a saved selection, the storefront selects Taiwan for an `Asia/Taipei` browser timezone or a browser locale with the `TW` region. All other or unknown cases fall back to Hong Kong.
+- Each visit to the shop starts in Hong Kong (`HK$`), regardless of language, timezone or old preferences.
+- Shoppers can switch to Taiwan (`NT$`) for reference prices from Shopify. Reloading returns to Hong Kong.
 - Product queries use Shopify's `@inContext(country: ...)`, while carts use the matching `buyerIdentity.countryCode`. Changing markets updates the existing cart and checkout context.
 
 For deterministic local testing without a VPN, use either URL after starting the development server:
@@ -113,7 +111,9 @@ http://localhost:4321/shop/?market=TW
 http://localhost:4321/shop/?market=HK
 ```
 
-The query-string override is accepted only on `localhost`, `127.0.0.1`, or `::1` and doesn't overwrite the saved manual preference.
+The query-string override is accepted only on `localhost`, `127.0.0.1`, or `::1`.
+
+The shop loads more products as the end of the grid approaches, including in collections and search results. If a request fails, the loaded products stay visible and the shopper can retry.
 
 ## GitHub Pages deployment
 

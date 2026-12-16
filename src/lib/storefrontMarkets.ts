@@ -1,7 +1,6 @@
 import type { Money, StorefrontCountryCode } from './shopifyStorefront';
 
 export const DEFAULT_STOREFRONT_COUNTRY: StorefrontCountryCode = 'HK';
-export const MARKET_STORAGE_KEY = 'masta-dan-storefront-country';
 export const CART_STORAGE_KEY = 'masta-dan-storefront-cart-id';
 
 export const STOREFRONT_MARKETS: Array<{
@@ -24,20 +23,11 @@ function asStorefrontCountry(value?: string | null): StorefrontCountryCode | nul
 export function resolveInitialStorefrontCountry(options: {
   search: string;
   hostname: string;
-  storedCountry?: string | null;
-  languages?: readonly string[];
-  timeZone?: string;
 }): StorefrontCountryCode {
   if (LOCAL_DEVELOPMENT_HOSTS.has(options.hostname)) {
     const forcedCountry = asStorefrontCountry(new URLSearchParams(options.search).get('market'));
     if (forcedCountry) return forcedCountry;
   }
-
-  const storedCountry = asStorefrontCountry(options.storedCountry);
-  if (storedCountry) return storedCountry;
-
-  if (options.timeZone === 'Asia/Taipei') return 'TW';
-  if (options.languages?.some((language) => /(?:^|-)TW(?:-|$)/i.test(language))) return 'TW';
 
   return DEFAULT_STOREFRONT_COUNTRY;
 }

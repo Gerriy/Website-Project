@@ -19,7 +19,6 @@ import {
 } from '../../lib/shopifyStorefront';
 import {
   DEFAULT_STOREFRONT_COUNTRY,
-  MARKET_STORAGE_KEY,
   STOREFRONT_MARKETS,
   clearStoredCartId,
   formatStorefrontMoney,
@@ -97,14 +96,11 @@ export default function StorefrontShop({
   const [searchInput, setSearchInput] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [products, setProducts] = useState<Product[]>([]);
-  const [pageInfo, setPageInfo] = useState<{ hasNextPage: boolean; endCursor?: string | null }>({
-    hasNextPage: false,
-    endCursor: null,
-  });
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const listEnd = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState('商品載入中…');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [activeProduct, setActiveProduct] = useState<Product | null>(null);
   const [activeImageUrl, setActiveImageUrl] = useState('');
   const [selectedVariantId, setSelectedVariantId] = useState('');
@@ -131,14 +127,7 @@ export default function StorefrontShop({
   const configured = isStorefrontConfigured(config);
 
   useEffect(() => {
-    const detectedCountry = resolveInitialStorefrontCountry({
-      search: window.location.search,
-      hostname: window.location.hostname,
-      storedCountry: window.localStorage.getItem(MARKET_STORAGE_KEY),
-      languages: navigator.languages,
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    });
-    setCountryCode(detectedCountry);
+    setCountryCode(resolveInitialStorefrontCountry(window.location));
     setMarketReady(true);
   }, []);
 
@@ -148,98 +137,86 @@ export default function StorefrontShop({
   }, [searchInput]);
 
   const loadProducts = useCallback(
-    async (after?: string | null, append = false) => {
+    async (after?: string) => {
       if (!marketReady) return;
 
-      if (!configured) {
+      const requestId = ++productRequestId.current;
+      if (!after) {
         setProducts([]);
-        setPageInfo({ hasNextPage: false, endCursor: null });
+        setNextCursor(null);
+      }
+      setError('');
+      if (!configured) {
+        setLoading(false);
         setStatus('');
         setError('Storefront API 尚未設定。請先加入 PUBLIC_SHOPIFY_STOREFRONT_TOKEN。');
         return;
       }
 
-      const currentFilter = activeFilter;
-      if (!currentFilter) return;
-
-      if (!isAllFilter && !currentFilter.collectionId) {
-        setProducts([]);
-        setPageInfo({ hasNextPage: false, endCursor: null });
+      const collectionId = activeFilter?.collectionId;
+      if (!isAllFilter && !collectionId) {
+        setLoading(false);
         setStatus('準備中...');
-        setError('');
         return;
       }
 
-      append ? setLoadingMore(true) : setLoading(true);
-      setError('');
-      setStatus(searchTerm ? '搜尋中…' : '商品載入中…');
-      const requestId = ++productRequestId.current;
+      setLoading(true);
+      setStatus(after ? '' : searchTerm ? '搜尋中…' : '商品載入中…');
 
       try {
-        const result =
-          isAllFilter
-            ? await fetchGlobalProducts(config, {
-                first: PAGE_SIZE,
-                after,
-                search: searchTerm,
-                countryCode,
-              })
-            : searchTerm
-              ? (() => null)()
-              : await fetchCollectionProducts(config, {
-                  collectionId: currentFilter.collectionId || '',
-                  first: PAGE_SIZE,
-                  after,
-                  countryCode,
-                });
-
-        if (result) {
-          if (requestId !== productRequestId.current) return;
-          setProducts((current) => (append ? [...current, ...result.products] : result.products));
-          setPageInfo(result.pageInfo);
-          setStatus(result.products.length ? '' : '沒有找到商品');
-          return;
-        }
-
-        const collectionResult = await fetchCollectionProducts(config, {
-          collectionId: currentFilter.collectionId || '',
-          first: FILTERED_SEARCH_SIZE,
-          countryCode,
-        });
+        const result = isAllFilter || !collectionId
+          ? await fetchGlobalProducts(config, { first: PAGE_SIZE, after, search: searchTerm, countryCode })
+          : await fetchCollectionProducts(config, {
+              collectionId, first: searchTerm ? FILTERED_SEARCH_SIZE : PAGE_SIZE, after, countryCode,
+            });
         if (requestId !== productRequestId.current) return;
-        const filteredProducts = filterProductsLocally(collectionResult.products, searchTerm);
-        setProducts(filteredProducts);
-        setPageInfo({ hasNextPage: false, endCursor: null });
-        setStatus(filteredProducts.length ? '' : '沒有找到商品');
+        const items = !isAllFilter && searchTerm
+          ? filterProductsLocally(result.products, searchTerm)
+          : result.products;
+        const { hasNextPage, endCursor } = result.pageInfo;
+        setNextCursor(hasNextPage && endCursor && endCursor !== after ? endCursor : null);
+        setProducts((current) => {
+          if (!after) return items;
+          const seen = new Set(current.map((item) => item.id));
+          return [...current, ...items.filter((item) => !seen.has(item.id))];
+        });
+        setStatus('');
       } catch (shopifyError) {
         if (requestId !== productRequestId.current) return;
-        setProducts([]);
-        setPageInfo({ hasNextPage: false, endCursor: null });
         setStatus('');
         setError(shopifyError instanceof Error ? shopifyError.message : '商品未能載入，請稍後再試。');
       } finally {
-        if (requestId === productRequestId.current) {
-          setLoading(false);
-          setLoadingMore(false);
-        }
+        if (requestId === productRequestId.current) setLoading(false);
       }
     },
     [activeFilter, config, configured, countryCode, isAllFilter, marketReady, searchTerm],
   );
 
   useEffect(() => {
-    let cancelled = false;
-
-    const run = async () => {
-      if (cancelled) return;
-      await loadProducts(null, false);
-    };
-
-    run();
+    void loadProducts();
     return () => {
-      cancelled = true;
+      productRequestId.current++;
     };
   }, [loadProducts]);
+
+  useEffect(() => {
+    const end = listEnd.current;
+    if (!end || !nextCursor || loading || error || typeof IntersectionObserver === 'undefined') return;
+
+    // Ignore queued notifications after a filter change or another request.
+    let active = true;
+    const observer = new IntersectionObserver((entries) => {
+      if (!active || !entries.some((entry) => entry.isIntersecting)) return;
+      active = false;
+      observer.disconnect();
+      void loadProducts(nextCursor);
+    }, { rootMargin: '0px 0px 200px' });
+    observer.observe(end);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [nextCursor, loading, error, loadProducts]);
 
   useEffect(() => {
     if (!configured || !marketReady || cartInitialized.current) return;
@@ -316,7 +293,6 @@ export default function StorefrontShop({
   const selectMarket = async (nextCountryCode: StorefrontCountryCode) => {
     if (nextCountryCode === countryCode || cartBusy) return;
     const previousCountryCode = countryCode;
-    window.localStorage.setItem(MARKET_STORAGE_KEY, nextCountryCode);
     setCountryCode(nextCountryCode);
     setCartOpen(false);
     setCartMessage('');
@@ -329,7 +305,6 @@ export default function StorefrontShop({
       persistCartId(window.localStorage, updatedCart.id);
       setCart(updatedCart);
     } catch (cartError) {
-      window.localStorage.setItem(MARKET_STORAGE_KEY, previousCountryCode);
       setCountryCode(previousCountryCode);
       setCartMessage(cartError instanceof Error ? cartError.message : '購物車未能切換地區，請稍後再試。');
     } finally {
@@ -437,7 +412,7 @@ export default function StorefrontShop({
         >
           <div>
             <p>
-              注意：臺幣價目表目前只供用作 NiCE2 場取。香港地區用家請選擇
+              注意：臺幣價目表目前只供用作參考。香港地區用家請選擇
               <button
                 className="storefront-market-option storefront-market-notice-action"
                 type="button"
@@ -520,8 +495,9 @@ export default function StorefrontShop({
           </div>
         )}
 
-        {error && <p className="shopify-status is-error">{error}</p>}
+        {error && !nextCursor && <p className="shopify-status is-error">{error}</p>}
         {status && !error && <p className="shopify-status">{status}</p>}
+        {!status && !error && !loading && !nextCursor && !products.length && <p className="shopify-status">沒有找到商品</p>}
 
         <div className="storefront-grid" aria-busy={loading}>
           {products.map((product) => {
@@ -542,16 +518,16 @@ export default function StorefrontShop({
           })}
         </div>
 
-        {pageInfo.hasNextPage && !searchTerm && (
-          <div className="storefront-load-more">
-            <button
-              className="primary-button"
-              type="button"
-              disabled={loadingMore}
-              onClick={() => loadProducts(pageInfo.endCursor, true)}
-            >
-              {loadingMore ? '載入中…' : '載入更多'}
-            </button>
+        {nextCursor && (
+          <div className="storefront-load-more" ref={listEnd} role="status">
+            {loading ? '載入中…' : (error || typeof IntersectionObserver === 'undefined') && (
+              <div>
+                {error && <p className="shopify-status is-error">{error}</p>}
+                <button className="primary-button" type="button" onClick={() => loadProducts(nextCursor)}>
+                  {error ? '重試' : '載入更多'}
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>
