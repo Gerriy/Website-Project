@@ -6,23 +6,43 @@ if (menuButton && navigation) {
   const closeMenu = () => {
     menuButton.setAttribute('aria-expanded', 'false');
     navigation.classList.remove('is-open');
-    document.body.classList.remove('menu-open');
+    document.documentElement.classList.remove('menu-open');
   };
 
   menuButton.addEventListener('click', () => {
     const willOpen = menuButton.getAttribute('aria-expanded') !== 'true';
     menuButton.setAttribute('aria-expanded', String(willOpen));
     navigation.classList.toggle('is-open', willOpen);
-    document.body.classList.toggle('menu-open', willOpen);
+    document.documentElement.classList.toggle('menu-open', willOpen);
   });
 
   navigation.querySelectorAll('a').forEach((link) => link.addEventListener('click', closeMenu));
   window.addEventListener('keydown', (event) => event.key === 'Escape' && closeMenu());
 }
 
-const updateHeader = () => header?.classList.toggle('is-stuck', window.scrollY > 120);
-updateHeader();
-window.addEventListener('scroll', updateHeader, { passive: true });
+if (header) {
+  let maxOffset;
+  let lastOffset;
+
+  const updateHeader = () => {
+    const offset = Math.min(maxOffset, Math.max(0, window.scrollY));
+    if (offset === lastOffset) return;
+    lastOffset = offset;
+    header.style.setProperty('--header-offset', offset + 'px');
+    header.classList.toggle('is-stuck', offset > 0);
+  };
+
+  const measureHeader = () => {
+    const styles = getComputedStyle(header);
+    maxOffset = parseFloat(styles.getPropertyValue('--header-height')) - parseFloat(styles.getPropertyValue('--header-compact'));
+    updateHeader();
+  };
+
+  measureHeader();
+  window.addEventListener('resize', measureHeader);
+  window.addEventListener('pageshow', updateHeader);
+  window.addEventListener('scroll', updateHeader, { passive: true });
+}
 
 document.querySelectorAll('[data-storefront-header-cart]').forEach((cartLink) => {
   cartLink.addEventListener('click', (event) => {
