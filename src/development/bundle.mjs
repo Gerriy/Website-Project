@@ -1,9 +1,12 @@
 import { build } from 'esbuild';
 import { randomBytes, pbkdf2Sync, createCipheriv } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const entryPoint = 'src/development/workspace.tsx';
 export const teamBundle = 'src/development/team.bin';
+export const shareBundle = 'src/development/shares.bin';
+export const sharedPresetsDir = 'local/private-previews/shared';
 
 // Public builds need neither the editable source nor a password.
 export function hasPreview(localPassword) {
@@ -13,6 +16,20 @@ export function hasPreview(localPassword) {
 export async function previewBytes(localPassword) {
   if (localPassword?.trim() && existsSync(entryPoint)) return sealWorkspace(localPassword);
   return readFileSync(teamBundle);
+}
+
+export async function previewBundle(localPassword, localShareKey) {
+  if (localPassword?.trim() && existsSync(entryPoint)) {
+    const sealed = await sealWorkspace(localPassword);
+    const shares = localShareKey?.trim()
+      ? encryptShares(sealed, localPassword, localShareKey)
+      : undefined;
+    return { sealed, shares };
+  }
+  return {
+    sealed: readFileSync(teamBundle),
+    shares: existsSync(shareBundle) ? readFileSync(shareBundle) : undefined,
+  };
 }
 
 // Keep every protected asset out of Astro's public client chunks. Only this
@@ -33,12 +50,49 @@ export async function sealWorkspace(password) {
   return encryptPreview({ js: asset('.js'), css: asset('.css') }, password);
 }
 
+function aesSeal(key, content) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  return Buffer.concat([iv, cipher.update(content), cipher.final(), cipher.getAuthTag()]);
+}
+
 export function encryptPreview(assets, password) {
   if (!password?.trim()) throw new Error('A preview password is required.');
   const content = JSON.stringify(assets);
   const salt = randomBytes(16);
-  const iv = randomBytes(12);
   const key = pbkdf2Sync(password, salt, 600000, 32, 'sha256');
-  const cipher = createCipheriv('aes-256-gcm', key, iv);
-  return Buffer.concat([salt, iv, cipher.update(content), cipher.final(), cipher.getAuthTag()]);
+  return Buffer.concat([salt, aesSeal(key, content)]);
+}
+
+export function decodeShareKey(shareKey) {
+  if (!shareKey?.trim()) throw new Error('A 32-byte base64url share key is required.');
+  const bytes = Buffer.from(shareKey.trim(), 'base64url');
+  if (bytes.length !== 32) throw new Error('TEAM_SHARE_KEY must decode to 32 random bytes.');
+  return { text: bytes.toString('base64url'), bytes };
+}
+
+export function readSharedPresets(dir = sharedPresetsDir) {
+  if (!existsSync(dir)) return {};
+  const presets = {};
+  for (const name of readdirSync(dir).sort()) {
+    if (!name.endsWith('.json')) continue;
+    const id = name.slice(0, -5);
+    presets[id] = JSON.stringify(JSON.parse(readFileSync(join(dir, name), 'utf8')));
+  }
+  return presets;
+}
+
+// Wrap the derived team key and any named preset layouts under a separate
+// 256-bit capability key so share links never reveal TEAM_PREVIEW_PASSWORD.
+export function encryptShares(teamBytes, password, shareKey, presets = readSharedPresets()) {
+  if (!password?.trim()) throw new Error('A preview password is required.');
+  if (!Buffer.isBuffer(teamBytes) || teamBytes.length < 44) throw new Error('A valid sealed team bundle is required.');
+  const { bytes: shareKeyBytes } = decodeShareKey(shareKey);
+  const teamKey = pbkdf2Sync(password, teamBytes.subarray(0, 16), 600000, 32, 'sha256');
+  const slotA = aesSeal(teamKey, shareKeyBytes);
+  const slotB = aesSeal(shareKeyBytes, JSON.stringify({
+    key: teamKey.toString('base64'),
+    presets,
+  }));
+  return Buffer.concat([slotA, slotB]);
 }

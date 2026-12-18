@@ -1,5 +1,5 @@
 ---
-import { hasPreview, previewBytes } from '../../development/bundle.mjs';
+import { hasPreview, previewBundle } from '../../development/bundle.mjs';
 import { withBase } from '../../utils/paths';
 
 export function getStaticPaths() {
@@ -9,7 +9,10 @@ export function getStaticPaths() {
 }
 
 const local = import.meta.env.DEV && import.meta.env.DEVELOPMENT_PASSWORD;
-const payload = (await previewBytes(local || undefined)).toString('base64');
+const localShare = import.meta.env.DEV ? import.meta.env.TEAM_SHARE_KEY : undefined;
+const { sealed, shares } = await previewBundle(local || undefined, localShare || undefined);
+const payload = sealed.toString('base64');
+const sharePayload = shares ? shares.toString('base64') : '';
 const logo = withBase('assets/images/brand/logo.png');
 ---
 <!doctype html>
@@ -21,6 +24,11 @@ const logo = withBase('assets/images/brand/logo.png');
     <meta name="referrer" content="no-referrer" />
     <link rel="icon" href={logo} />
     <title>Development · Masta Dan</title>
+    <script is:inline>
+      if (/[#?&](s|k)=/.test(location.hash + location.search)) {
+        document.documentElement.dataset.sharing = '1';
+      }
+    </script>
   </head>
   <body>
     <div id="workspace" data-logo={logo}>
@@ -28,7 +36,8 @@ const logo = withBase('assets/images/brand/logo.png');
         <div class="sheet">
           <img src={logo} width="72" height="84" alt="Masta Dan" />
           <h1>Development</h1>
-          <p>Enter the team password to preview tools in progress.</p>
+          <p class="prompt">Enter the team password to preview tools in progress.</p>
+          <p class="opening" role="status">Opening shared stall layout…</p>
           <form id="access">
             <label for="password">Password</label>
             <input id="password" type="password" autocomplete="current-password" required />
@@ -42,36 +51,79 @@ const logo = withBase('assets/images/brand/logo.png');
       </main>
     </div>
     <script type="application/octet-stream" id="sealed" is:inline set:html={payload}></script>
+    {sharePayload && <script type="application/octet-stream" id="shares" is:inline set:html={sharePayload}></script>}
     <script>
+      const workspace = document.querySelector<HTMLElement>('#workspace')!;
       const form = document.querySelector<HTMLFormElement>('#access')!;
       const password = document.querySelector<HTMLInputElement>('#password')!;
       const button = form.querySelector('button')!;
       const message = document.querySelector('#error')!;
-      const data = Uint8Array.from(atob(document.querySelector('#sealed')!.textContent!), c => c.charCodeAt(0));
+      const decode64 = (text: string) => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+      const data = decode64(document.querySelector('#sealed')!.textContent!);
+      const sharesNode = document.querySelector('#shares');
+      const shares = sharesNode?.textContent ? decode64(sharesNode.textContent) : undefined;
 
-      form.addEventListener('submit', async event => {
-        event.preventDefault();
-        if (!crypto.subtle) {
-          message.textContent = 'Open this page over HTTPS or localhost.';
-          return;
+      function fromUrl64(value: string) {
+        const pad = value.replace(/-/g, '+').replace(/_/g, '/');
+        return decode64(pad + '='.repeat((4 - (pad.length % 4)) % 4));
+      }
+
+      function toUrl64(bytes: Uint8Array) {
+        let bin = '';
+        for (const b of bytes) bin += String.fromCharCode(b);
+        return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      function parseShareParams() {
+        const rawHash = location.hash.replace(/^#/, '');
+        const query = rawHash.includes('=')
+          ? rawHash.replace(/^stall-builder&/, '')
+          : location.search.replace(/^\?/, '');
+        if (!query.includes('=')) return undefined;
+        const params = new URLSearchParams(query);
+        const s = params.get('s');
+        if (s) {
+          const dot = s.lastIndexOf('.');
+          return dot > 0
+            ? { shareKey: s.slice(dot + 1), preset: s.slice(0, dot) }
+            : { shareKey: s };
         }
-        button.disabled = true;
-        message.textContent = '';
-        let content;
-        try {
-          const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(password.value), 'PBKDF2', false, ['deriveKey']);
-          password.value = '';
-          const key = await crypto.subtle.deriveKey(
-            { name: 'PBKDF2', hash: 'SHA-256', iterations: 600000, salt: data.slice(0, 16) },
-            material, { name: 'AES-GCM', length: 256 }, false, ['decrypt'],
-          );
-          content = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(16, 28) }, key, data.slice(28));
-        } catch {
-          message.textContent = 'Couldn’t unlock. Check the password and try again.';
-          password.focus();
-          button.disabled = false;
-          return;
+        const k = params.get('k');
+        if (k) return { shareKey: k, packed: params.get('p') ?? undefined };
+        return undefined;
+      }
+
+      async function inflatePacked(encoded: string) {
+        if (encoded.length > 100000) throw new Error('Share link too large');
+        const reader = new Blob([fromUrl64(encoded)])
+          .stream()
+          .pipeThrough(new DecompressionStream('deflate-raw'))
+          .getReader();
+        const chunks: Uint8Array[] = [];
+        let total = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          total += value.byteLength;
+          if (total > 5 * 1024 * 1024) {
+            await reader.cancel();
+            throw new Error('Shared project exceeds limit');
+          }
+          chunks.push(value);
         }
+        const out = new Uint8Array(total);
+        let offset = 0;
+        for (const chunk of chunks) {
+          out.set(chunk, offset);
+          offset += chunk.byteLength;
+        }
+        return new TextDecoder().decode(out);
+      }
+
+      function mountWorkspace(content: ArrayBuffer, shareKey?: string, preload?: string) {
+        if (shareKey) workspace.dataset.shareKey = shareKey;
+        if (preload) workspace.dataset.preload = preload;
+        delete document.documentElement.dataset.sharing;
         const { js, css } = JSON.parse(new TextDecoder().decode(content));
         const style = document.createElement('style');
         style.textContent = css;
@@ -82,6 +134,86 @@ const logo = withBase('assets/images/brand/logo.png');
           message.textContent = 'Couldn’t load the workspace. Refresh to try again.';
         };
         document.head.append(style, module);
+      }
+
+      async function tryShareUnlock() {
+        const params = parseShareParams();
+        if (!params) return;
+        if (!crypto.subtle || !shares || shares.length <= 72) {
+          delete document.documentElement.dataset.sharing;
+          message.textContent = !crypto.subtle
+            ? 'Open this page over HTTPS or localhost.'
+            : 'Shared project links are not enabled on this deployment.';
+          return;
+        }
+        try {
+          const rawShareKey = fromUrl64(params.shareKey);
+          if (rawShareKey.length !== 32) throw new Error('Invalid share key');
+          const shareCryptoKey = await crypto.subtle.importKey(
+            'raw', rawShareKey, { name: 'AES-GCM', length: 256 }, false, ['decrypt'],
+          );
+          const envelopeBuf = await crypto.subtle.decrypt(
+            { name: 'AES-GCM', iv: shares.slice(60, 72) }, shareCryptoKey, shares.slice(72),
+          );
+          const envelope = JSON.parse(new TextDecoder().decode(envelopeBuf)) as {
+            key: string;
+            presets?: Record<string, string>;
+          };
+          const teamCryptoKey = await crypto.subtle.importKey(
+            'raw', decode64(envelope.key), { name: 'AES-GCM', length: 256 }, false, ['decrypt'],
+          );
+          const content = await crypto.subtle.decrypt(
+            { name: 'AES-GCM', iv: data.slice(16, 28) }, teamCryptoKey, data.slice(28),
+          );
+          let preload: string | undefined;
+          if (params.packed) {
+            preload = await inflatePacked(params.packed);
+          } else if (params.preset) {
+            preload = envelope.presets?.[params.preset];
+            if (!preload) throw new Error('Unknown preset');
+          }
+          mountWorkspace(content, toUrl64(rawShareKey), preload);
+        } catch {
+          delete document.documentElement.dataset.sharing;
+          message.textContent = 'Couldn’t open this share link. Check that the full URL was copied, or unlock with the team password.';
+        }
+      }
+
+      void tryShareUnlock();
+
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!crypto.subtle) {
+          message.textContent = 'Open this page over HTTPS or localhost.';
+          return;
+        }
+        button.disabled = true;
+        message.textContent = '';
+        let content: ArrayBuffer;
+        let unwrappedShareKey: string | undefined;
+        try {
+          const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(password.value), 'PBKDF2', false, ['deriveKey']);
+          password.value = '';
+          const key = await crypto.subtle.deriveKey(
+            { name: 'PBKDF2', hash: 'SHA-256', iterations: 600000, salt: data.slice(0, 16) },
+            material, { name: 'AES-GCM', length: 256 }, false, ['decrypt'],
+          );
+          content = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: data.slice(16, 28) }, key, data.slice(28));
+          if (shares && shares.length > 60) {
+            try {
+              const rawShare = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: shares.slice(0, 12) }, key, shares.slice(12, 60));
+              unwrappedShareKey = toUrl64(new Uint8Array(rawShare));
+            } catch {
+              // Ignore mismatched share bundle when opening with password.
+            }
+          }
+        } catch {
+          message.textContent = 'Couldn’t unlock. Check the password and try again.';
+          password.focus();
+          button.disabled = false;
+          return;
+        }
+        mountWorkspace(content, unwrappedShareKey);
       });
     </script>
   </body>
@@ -100,6 +232,10 @@ const logo = withBase('assets/images/brand/logo.png');
   img { display: block; margin: 0 auto 24px; object-fit: contain; }
   h1 { margin: 0; font-size: 28px; letter-spacing: -.04em; text-align: center; }
   p { color: #566b87; font-size: 15px; line-height: 1.55; margin: 10px auto 26px; max-width: 29ch; text-align: center; }
+  .opening { display: none; margin-bottom: 10px; }
+  :global(html[data-sharing='1']) .prompt,
+  :global(html[data-sharing='1']) form { display: none; }
+  :global(html[data-sharing='1']) .opening { display: block; }
   label { font-size: 14px; font-weight: 600; }
   input, button {
     border-radius: 10px; padding: 0 14px; height: 46px; width: 100%; box-sizing: border-box; font: inherit;
