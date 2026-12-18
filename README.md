@@ -19,6 +19,18 @@ npm run preview
 - `npm run dev` starts the editable local development server.
 - `npm run build` generates the production site in `dist/`.
 - `npm run preview` previews the completed production build.
+- `npm test` runs the preview access checks and any locally installed tool tests.
+
+## Development previews
+
+The unlinked team directory uses an encrypted snapshot at `src/development/team.bin`. Production builds use this file directly. Removing it and redeploying removes the route. The static site and repository contain the encrypted version only. Anyone with a copy can attempt offline guesses, so use a long random password unique to this preview. A new deployment cannot revoke copies people already downloaded.
+
+To update a preview on the maintainer’s computer, keep editable tool files under `src/development/` with `workspace.tsx` as the entry point. Back these files up privately. Git ignores them to keep them out of the public repository.
+
+1. Set `DEVELOPMENT_PASSWORD` for local editing and a separate `TEAM_PREVIEW_PASSWORD` for the release in the ignored `.env.local`.
+2. Run `npm run dev` and visit `/development/` on localhost. Refresh after editing a tool.
+3. Run `npm test`, `npm run seal:development`, `npm run build` and `npm run preview`. Verify the release with the team password.
+4. Commit the refreshed `team.bin` to publish the snapshot through the existing Pages workflow. Keep both passwords out of Git.
 
 ## Project structure
 

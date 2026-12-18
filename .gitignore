@@ -7,3 +7,9 @@ desktop.ini
 node_modules/
 dist/
 .astro/
+
+# Publish only the encrypted team preview and its packaging code.
+/src/development/*
+!/src/development/bundle.mjs
+!/src/development/team.bin
+/local/private-previews/
