@@ -1,22 +1,54 @@
 ---
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
-import { withBase } from '../utils/paths';
+import { getSiteCopy } from '../data/siteCopy';
+import {
+  DEFAULT_LOCALE,
+  LOCALES,
+  LOCALE_HTML_LANG,
+  LOCALE_OG,
+  switchLocalePath,
+  withBase,
+  withLocale,
+  type Locale,
+} from '../utils/paths';
 import '../styles/global.css';
 
 interface Props {
   title: string;
   description: string;
-  page: 'home' | 'about' | 'shop' | 'terms';
+  page: 'home' | 'about' | 'shop' | 'tools' | 'terms';
+  locale?: Locale;
   paperMain?: boolean;
   robots?: string;
 }
 
-const { title, description, page, paperMain = false, robots } = Astro.props;
+const {
+  title,
+  description,
+  page,
+  locale = DEFAULT_LOCALE,
+  paperMain = false,
+  robots,
+} = Astro.props;
+
+const copy = getSiteCopy(locale);
+const htmlLang = LOCALE_HTML_LANG[locale];
+const ogLocale = LOCALE_OG[locale];
+const isIndexable = !robots || !robots.toLowerCase().includes('noindex');
+const siteOrigin = Astro.site ? Astro.site.origin : '';
+const toAbsoluteUrl = (targetLocale: Locale) =>
+  siteOrigin ? `${siteOrigin}${switchLocalePath(Astro.url.pathname, targetLocale)}` : '';
+const canonicalUrl = isIndexable ? toAbsoluteUrl(locale) : '';
+const defaultAlternateUrl = isIndexable ? toAbsoluteUrl(DEFAULT_LOCALE) : '';
+const googleFontHref =
+  locale === 'ja'
+    ? 'https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&family=Nunito:wght@500;700;800;900&family=Rubik:wght@500;700;900&display=swap'
+    : 'https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&family=Rubik:wght@500;700;900&display=swap';
 ---
 
 <!doctype html>
-<html lang="zh-Hant">
+<html lang={htmlLang}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -26,22 +58,34 @@ const { title, description, page, paperMain = false, robots } = Astro.props;
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
+    <meta property="og:locale" content={ogLocale} />
+    {canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
+    {isIndexable &&
+      siteOrigin &&
+      LOCALES.map((altLocale) => (
+        <link
+          rel="alternate"
+          hreflang={LOCALE_HTML_LANG[altLocale]}
+          href={toAbsoluteUrl(altLocale)}
+        />
+      ))}
+    {defaultAlternateUrl && <link rel="alternate" hreflang="x-default" href={defaultAlternateUrl} />}
     <title>{title}</title>
     <link rel="icon" type="image/png" href={withBase('assets/images/brand/logo.png')} />
     <link rel="apple-touch-icon" href={withBase('assets/images/brand/logo.png')} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&family=Rubik:wght@500;700;900&display=swap" rel="stylesheet" />
+    <link href={googleFontHref} rel="stylesheet" />
   </head>
   <body>
-    <a class="skip-link" href="#main">Skip to content</a>
-    <Header currentPage={page} />
+    <a class="skip-link" href="#main">{copy.accessibility.skipToContent}</a>
+    <Header currentPage={page} locale={locale} />
     <main id="main" class:list={{ 'paper-field': paperMain, 'about-page': page === 'about', 'shop-page': page === 'shop' }}>
       <slot />
     </main>
-    <Footer />
+    <Footer locale={locale} />
     {page !== 'shop' && (
-      <a class="floating-shop-button" href={withBase('shop/')} aria-label="Go to shopping page">
+      <a class="floating-shop-button" href={withLocale(locale, 'shop/')} aria-label={copy.accessibility.goToShop}>
         <img src={withBase('assets/images/ui/floating-button.png')} alt="" aria-hidden="true" />
       </a>
     )}

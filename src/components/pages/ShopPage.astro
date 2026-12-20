@@ -1,0 +1,46 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import StorefrontShop from '../storefront/StorefrontShop';
+import { getCreatorFilters } from '../../data/shopCreators';
+import { getThemeCollections } from '../../data/shopCollections';
+import { getSiteCopy } from '../../data/siteCopy';
+import { DEFAULT_LOCALE, withBase, type Locale } from '../../utils/paths';
+
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = DEFAULT_LOCALE } = Astro.props;
+const copy = getSiteCopy(locale);
+const themeCollections = getThemeCollections(locale);
+const creatorFilters = getCreatorFilters(locale);
+
+const storefrontConfig = {
+  domain: import.meta.env.PUBLIC_SHOPIFY_DOMAIN || 'q1h1fd-1k.myshopify.com',
+  token: import.meta.env.PUBLIC_SHOPIFY_STOREFRONT_TOKEN || '',
+  apiVersion: import.meta.env.PUBLIC_SHOPIFY_API_VERSION || '2026-04',
+};
+---
+
+<BaseLayout
+  title={copy.metadata.shopTitle}
+  description={copy.metadata.shopDescription}
+  page="shop"
+  locale={locale}
+  paperMain
+>
+  <section class="page-hero page-hero-compact shell" aria-labelledby="shop-page-title">
+    <h1 id="shop-page-title">{copy.shop.pageHeading}</h1>
+  </section>
+
+  <StorefrontShop
+    client:load
+    themeCollections={themeCollections}
+    creatorFilters={creatorFilters}
+    config={storefrontConfig}
+    downIconSrc={withBase('assets/images/ui/down-button.png')}
+    locale={locale}
+  />
+
+  <a class="back-to-top" href="#top" aria-label={copy.accessibility.backToTop}></a>
+</BaseLayout>

@@ -236,6 +236,35 @@ document.querySelectorAll('[data-hero-stage]').forEach((stage) => {
 });
 
 document.querySelectorAll('[data-event-timeline]').forEach((timeline) => {
+  const defaultI18n = {
+    dateTba: '日期待定',
+    statusLive: '進行中',
+    statusPrevious: '上個場次',
+    statusPast: '過去場次',
+    statusNext: '下個場次',
+    statusUpcoming: '未來場次',
+    unitToday: '今天',
+    unitDate: '日期',
+    unitDaySingular: '天',
+    unitDayPlural: '天',
+    unitLive: '進行中',
+    kickerNext: '下一站',
+    kickerLive: '現正舉行',
+    fallbackEventName: '下一個場次',
+    srLive: '{name} 現正舉行',
+    srToday: '{name} 今天開始',
+    srDays: '距離 {name} 尚餘 {days} 天',
+    srTba: '{name} 日期待定',
+  };
+  let i18n = defaultI18n;
+  if (timeline.dataset.countdownI18n) {
+    try {
+      i18n = { ...defaultI18n, ...JSON.parse(timeline.dataset.countdownI18n) };
+    } catch {
+      i18n = defaultI18n;
+    }
+  }
+
   const cards = Array.from(timeline.querySelectorAll('[data-event-card]'));
   const countdown = timeline.querySelector('[data-event-countdown]');
   const countdownPrefix = countdown?.querySelector('[data-countdown-prefix]');
@@ -264,17 +293,17 @@ document.querySelectorAll('[data-event-timeline]').forEach((timeline) => {
     const { card, start, end } = entry;
     const status = card.querySelector('[data-event-status]');
     let state = 'tba';
-    let statusLabel = '日期待定';
+    let statusLabel = i18n.dateTba;
 
     if (start && end && now > end) {
       state = 'past';
-      statusLabel = entry === previousEntry ? '上個場次' : '過去場次';
+      statusLabel = entry === previousEntry ? i18n.statusPrevious : i18n.statusPast;
     } else if (start && end && now >= start && now <= end) {
       state = 'live';
-      statusLabel = '進行中';
+      statusLabel = i18n.statusLive;
     } else if (start) {
       state = 'upcoming';
-      statusLabel = entry === nextEntry ? '下個場次' : '未來場次';
+      statusLabel = entry === nextEntry ? i18n.statusNext : i18n.statusUpcoming;
     }
 
     card.classList.remove('is-past', 'is-live', 'is-upcoming', 'is-tba', 'is-previous', 'is-next');
@@ -287,8 +316,8 @@ document.querySelectorAll('[data-event-timeline]').forEach((timeline) => {
   const selectedEntry = liveEntry ?? nextEntry ?? tbaEntry;
   if (selectedEntry && countdownValue && countdownUnit && countdownName && countdownDetails) {
     const selectedEvent = selectedEntry.card;
-    const eventName = selectedEvent.dataset.eventName ?? '下一個場次';
-    const eventDate = selectedEvent.dataset.eventDate ?? '日期待定';
+    const eventName = selectedEvent.dataset.eventName ?? i18n.fallbackEventName;
+    const eventDate = selectedEvent.dataset.eventDate ?? i18n.dateTba;
     const eventLocation = selectedEvent.dataset.eventLocation ?? '';
     const eventBooth = selectedEvent.dataset.eventBooth ?? '';
     const eventNote = selectedEvent.dataset.eventNote ?? '';
@@ -302,26 +331,32 @@ document.querySelectorAll('[data-event-timeline]').forEach((timeline) => {
     if (liveEntry) {
       countdownPrefix?.classList.add('is-hidden');
       countdownValue.textContent = 'NOW';
-      countdownUnit.textContent = '進行中';
-      if (countdownKicker) countdownKicker.textContent = '現正舉行';
-      if (countdownAccessible) countdownAccessible.textContent = `${eventName} 現正舉行`;
+      countdownUnit.textContent = i18n.unitLive;
+      if (countdownKicker) countdownKicker.textContent = i18n.kickerLive;
+      if (countdownAccessible) countdownAccessible.textContent = i18n.srLive.replace('{name}', eventName);
     } else if (start) {
       const daysRemaining = Math.max(0, Math.ceil((start.getTime() - now.getTime()) / 86_400_000));
       countdownPrefix?.classList.toggle('is-hidden', daysRemaining === 0);
       countdownValue.textContent = String(daysRemaining);
-      countdownUnit.textContent = daysRemaining === 0 ? '今天' : '天';
-      if (countdownKicker) countdownKicker.textContent = '下一站';
+      countdownUnit.textContent =
+        daysRemaining === 0
+          ? i18n.unitToday
+          : daysRemaining === 1
+            ? i18n.unitDaySingular
+            : i18n.unitDayPlural;
+      if (countdownKicker) countdownKicker.textContent = i18n.kickerNext;
       if (countdownAccessible) {
-        countdownAccessible.textContent = daysRemaining === 0
-          ? `${eventName} 今天開始`
-          : `距離 ${eventName} 尚餘 ${daysRemaining} 天`;
+        countdownAccessible.textContent =
+          daysRemaining === 0
+            ? i18n.srToday.replace('{name}', eventName)
+            : i18n.srDays.replace('{name}', eventName).replace('{days}', String(daysRemaining));
       }
     } else {
       countdownPrefix?.classList.add('is-hidden');
       countdownValue.textContent = 'TBA';
-      countdownUnit.textContent = '日期';
-      if (countdownKicker) countdownKicker.textContent = '下一站';
-      if (countdownAccessible) countdownAccessible.textContent = `${eventName} 日期待定`;
+      countdownUnit.textContent = i18n.unitDate;
+      if (countdownKicker) countdownKicker.textContent = i18n.kickerNext;
+      if (countdownAccessible) countdownAccessible.textContent = i18n.srTba.replace('{name}', eventName);
     }
   }
 

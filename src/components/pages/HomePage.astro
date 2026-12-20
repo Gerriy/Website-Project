@@ -1,0 +1,77 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Hero from '../Hero.astro';
+import AssetSlot from '../AssetSlot.astro';
+import SectionHeading from '../SectionHeading.astro';
+import MemberGrid from '../MemberGrid.astro';
+import { getSiteCopy } from '../../data/siteCopy';
+import { DEFAULT_LOCALE, withBase, type Locale } from '../../utils/paths';
+
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = DEFAULT_LOCALE } = Astro.props;
+const copy = getSiteCopy(locale);
+---
+
+<BaseLayout title={copy.metadata.homeTitle} description={copy.metadata.homeDescription} page="home" locale={locale}>
+  <Hero locale={locale} />
+  <div class="paper-field">
+    <section class="section shell" id="about-preview" aria-labelledby="about-heading">
+      <div class="reveal"><SectionHeading heading={copy.homeAbout.heading} id="about-heading" /></div>
+      <div class="about-preview">
+        <div class="home-about-photo-wrap reveal">
+          <img
+            class="home-about-decor home-about-decor-highlight"
+            src={withBase('assets/images/home/homepage-highlight-asset.png')}
+            alt=""
+            aria-hidden="true"
+          />
+          <img
+            class="home-about-decor home-about-decor-starlight"
+            src={withBase('assets/images/home/homepage-starlight-asset.png')}
+            alt=""
+            aria-hidden="true"
+          />
+          <AssetSlot
+            src="assets/images/home/team-photo.png"
+            alt={copy.homeAbout.teamPhotoAlt}
+            label={copy.homeAbout.teamPhotoLabel}
+            hint="public/assets/images/home/team-photo.png · 4:3"
+            class="photo-slot"
+          />
+        </div>
+        <div class="prose reveal" style="--delay: 100ms">
+          <div class="tc-placeholder">
+            {copy.homeAbout.traditionalChinese.map((paragraph) => <p>{paragraph}</p>)}
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section shell" aria-labelledby="members-heading">
+      <div class="reveal"><SectionHeading heading={copy.members.heading} id="members-heading" /></div>
+      <MemberGrid locale={locale} />
+    </section>
+
+    <section class="section contact-section shell" id="contact" aria-labelledby="contact-heading">
+      <div class="contact-copy reveal">
+        <SectionHeading heading={copy.contact.heading} id="contact-heading" align="left" />
+        <p>{copy.contact.body}</p>
+        <div class="button-row">
+          <a class="button" href="https://www.instagram.com/masta_dan_/" target="_blank" rel="noopener noreferrer">{copy.contact.followLabel}</a>
+          <a class="button button-ghost" href={copy.contact.emailUrl} target="_blank" rel="noopener noreferrer">{copy.contact.emailLabel}</a>
+        </div>
+      </div>
+      <AssetSlot
+        src="assets/images/home/contact-art.png"
+        alt={copy.contact.artAlt}
+        label={copy.contact.artLabel}
+        hint="public/assets/images/home/contact-art.png · 16:10"
+        class="contact-art reveal"
+      />
+    </section>
+    <a class="back-to-top" href="#top" aria-label={copy.accessibility.backToTop}></a>
+  </div>
+</BaseLayout>

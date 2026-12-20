@@ -2,15 +2,50 @@ import { build } from 'esbuild';
 import { randomBytes, pbkdf2Sync, createCipheriv } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { deflateRawSync, inflateRawSync } from 'node:zlib';
 
 const entryPoint = 'src/development/workspace.tsx';
 export const teamBundle = 'src/development/team.bin';
 export const shareBundle = 'src/development/shares.bin';
+export const publicBundle = 'src/development/public.bin';
 export const sharedPresetsDir = 'local/private-previews/shared';
 
 // Public builds need neither the editable source nor a password.
 export function hasPreview(localPassword) {
   return (localPassword?.trim() && existsSync(entryPoint)) || existsSync(teamBundle);
+}
+
+export function hasPublicTools() {
+  return existsSync(entryPoint) || existsSync(publicBundle);
+}
+
+export async function buildWorkspaceAssets() {
+  const { outputFiles } = await build({
+    entryPoints: [entryPoint],
+    bundle: true,
+    minify: true,
+    write: false,
+    jsx: 'automatic',
+    format: 'esm',
+    target: 'es2022',
+    outfile: 'workspace.js',
+    define: { 'process.env.NODE_ENV': '"production"' },
+  });
+  const asset = ext => outputFiles.find(file => file.path.endsWith(ext)).text;
+  return { js: asset('.js'), css: asset('.css') };
+}
+
+export async function sealPublicTools() {
+  const assets = await buildWorkspaceAssets();
+  return deflateRawSync(Buffer.from(JSON.stringify(assets), 'utf8'));
+}
+
+export async function publicToolsAssets(preferLive = false) {
+  if ((preferLive && existsSync(entryPoint)) || (!existsSync(publicBundle) && existsSync(entryPoint))) {
+    return buildWorkspaceAssets();
+  }
+  const raw = inflateRawSync(readFileSync(publicBundle));
+  return JSON.parse(raw.toString('utf8'));
 }
 
 export async function previewBytes(localPassword) {
@@ -35,19 +70,8 @@ export async function previewBundle(localPassword, localShareKey) {
 // Keep every protected asset out of Astro's public client chunks. Only this
 // encrypted payload and the small unlock screen go into a Pages deployment.
 export async function sealWorkspace(password) {
-  const { outputFiles } = await build({
-    entryPoints: [entryPoint],
-    bundle: true,
-    minify: true,
-    write: false,
-    jsx: 'automatic',
-    format: 'esm',
-    target: 'es2022',
-    outfile: 'workspace.js',
-    define: { 'process.env.NODE_ENV': '"production"' },
-  });
-  const asset = ext => outputFiles.find(file => file.path.endsWith(ext)).text;
-  return encryptPreview({ js: asset('.js'), css: asset('.css') }, password);
+  const assets = await buildWorkspaceAssets();
+  return encryptPreview(assets, password);
 }
 
 function aesSeal(key, content) {

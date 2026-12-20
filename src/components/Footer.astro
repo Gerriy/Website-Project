@@ -1,13 +1,20 @@
 ---
-import { siteCopy } from '../data/siteCopy';
-import { withBase } from '../utils/paths';
+import { getSiteCopy } from '../data/siteCopy';
+import { DEFAULT_LOCALE, withBase, type Locale } from '../utils/paths';
+
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = DEFAULT_LOCALE } = Astro.props;
+const copy = getSiteCopy(locale);
 ---
 
 <footer class="site-footer">
   <div class="shell footer-grid">
     <div>
-      <p class="footer-label">{siteCopy.footer.socialLabel}</p>
-      <div class="social-links" aria-label="Social media links">
+      <p class="footer-label">{copy.footer.socialLabel}</p>
+      <div class="social-links" aria-label={copy.accessibility.socialLinks}>
         <a href="https://www.instagram.com/masta_dan_/" target="_blank" rel="noopener noreferrer" aria-label="Masta Dan Instagram">
           <img src={withBase('assets/images/social/instagram.webp')} alt="" />
         </a>
@@ -18,12 +25,12 @@ import { withBase } from '../utils/paths';
       </div>
     </div>
     <div>
-      <p class="footer-label">{siteCopy.footer.contactLabel}</p>
-      <a href={siteCopy.contact.emailUrl} target="_blank" rel="noopener noreferrer">{siteCopy.contact.email}</a>
+      <p class="footer-label">{copy.footer.contactLabel}</p>
+      <a href={copy.contact.emailUrl} target="_blank" rel="noopener noreferrer">{copy.contact.email}</a>
     </div>
-    <p class="footer-message">{siteCopy.footer.message}</p>
+    <p class="footer-message">{copy.footer.message}</p>
   </div>
   <div class="shell footer-bottom">
-    <span>© <span data-year></span> {siteCopy.footer.copyrightSuffix}</span>
+    <span>© <span data-year></span> {copy.footer.copyrightSuffix}</span>
   </div>
 </footer>

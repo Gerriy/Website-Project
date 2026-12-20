@@ -1,0 +1,30 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ShopifyBuyButton from '../ShopifyBuyButton.astro';
+import { getSiteCopy } from '../../data/siteCopy';
+import { DEFAULT_LOCALE, type Locale } from '../../utils/paths';
+
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = DEFAULT_LOCALE } = Astro.props;
+const copy = getSiteCopy(locale);
+---
+
+<BaseLayout
+  title={copy.metadata.shopArchiveTitle}
+  description={copy.metadata.shopArchiveDescription}
+  page="shop"
+  locale={locale}
+  paperMain
+  robots="noindex,nofollow"
+>
+  <section class="page-hero page-hero-compact shell" aria-labelledby="shop-archive-title">
+    <h1 id="shop-archive-title">{copy.shop.pageHeading}</h1>
+  </section>
+
+  <ShopifyBuyButton locale={locale} />
+
+  <a class="back-to-top" href="#top" aria-label={copy.accessibility.backToTop}></a>
+</BaseLayout>

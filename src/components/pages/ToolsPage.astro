@@ -1,0 +1,156 @@
+---
+import { publicToolsAssets } from '../../development/bundle.mjs';
+import { getSiteCopy } from '../../data/siteCopy';
+import {
+  DEFAULT_LOCALE,
+  LOCALES,
+  LOCALE_HTML_LANG,
+  LOCALE_OG,
+  normalizeBase,
+  switchLocalePath,
+  withBase,
+  type Locale,
+} from '../../utils/paths';
+
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = DEFAULT_LOCALE } = Astro.props;
+const copy = getSiteCopy(locale);
+const htmlLang = LOCALE_HTML_LANG[locale];
+const ogLocale = LOCALE_OG[locale];
+const base = normalizeBase();
+const logo = withBase('assets/images/brand/logo.png');
+const { js, css } = await publicToolsAssets(Boolean(import.meta.env.DEV));
+const safeJs = js.replace(/<\/script/gi, '<\\/script');
+
+const siteOrigin = Astro.site ? Astro.site.origin : '';
+const toAbsoluteUrl = (targetLocale: Locale) =>
+  siteOrigin ? `${siteOrigin}${switchLocalePath(Astro.url.pathname, targetLocale)}` : '';
+const canonicalUrl = toAbsoluteUrl(locale);
+const defaultAlternateUrl = toAbsoluteUrl(DEFAULT_LOCALE);
+const googleFontHref =
+  locale === 'ja'
+    ? 'https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&family=Nunito:wght@500;700;800;900&family=Rubik:wght@500;700;900&display=swap'
+    : 'https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&family=Rubik:wght@500;700;900&display=swap';
+---
+<!doctype html>
+<html lang={htmlLang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={copy.metadata.toolsDescription} />
+    <meta name="theme-color" content="#f1f6fc" />
+    <meta property="og:title" content={copy.metadata.toolsTitle} />
+    <meta property="og:description" content={copy.metadata.toolsDescription} />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content={ogLocale} />
+    {canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
+    {siteOrigin &&
+      LOCALES.map((altLocale) => (
+        <link
+          rel="alternate"
+          hreflang={LOCALE_HTML_LANG[altLocale]}
+          href={toAbsoluteUrl(altLocale)}
+        />
+      ))}
+    {defaultAlternateUrl && <link rel="alternate" hreflang="x-default" href={defaultAlternateUrl} />}
+    <link rel="icon" type="image/png" href={logo} />
+    <link rel="apple-touch-icon" href={logo} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href={googleFontHref} rel="stylesheet" />
+    <title>{copy.metadata.toolsTitle}</title>
+    <style is:inline set:html={css}></style>
+    <style>
+      body {
+        margin: 0;
+        color: #1b2e47;
+        font-family: 'Nunito', 'M PLUS Rounded 1c', 'Segoe UI', system-ui, sans-serif;
+      }
+      noscript {
+        min-height: 100svh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        text-align: center;
+        background: #f1f6fc;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="workspace" data-logo={logo} data-locale={locale} data-public="1" data-base={base}></div>
+    <noscript>{copy.shop.noscript}</noscript>
+    <script type="application/octet-stream" id="tools-bundle" is:inline set:html={Buffer.from(safeJs, 'utf8').toString('base64')}></script>
+    <script>
+      const workspace = document.querySelector<HTMLElement>('#workspace')!;
+      const bundleB64 = document.querySelector('#tools-bundle')!.textContent!;
+      const decode64 = (text: string) => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+
+      function fromUrl64(value: string) {
+        const pad = value.replace(/-/g, '+').replace(/_/g, '/');
+        return decode64(pad + '='.repeat((4 - (pad.length % 4)) % 4));
+      }
+
+      async function inflatePacked(encoded: string) {
+        if (encoded.length > 100000) throw new Error('Share link too large');
+        const reader = new Blob([fromUrl64(encoded)])
+          .stream()
+          .pipeThrough(new DecompressionStream('deflate-raw'))
+          .getReader();
+        const chunks: Uint8Array[] = [];
+        let total = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          total += value.byteLength;
+          if (total > 5 * 1024 * 1024) {
+            await reader.cancel();
+            throw new Error('Shared project exceeds limit');
+          }
+          chunks.push(value);
+        }
+        const out = new Uint8Array(total);
+        let offset = 0;
+        for (const chunk of chunks) {
+          out.set(chunk, offset);
+          offset += chunk.byteLength;
+        }
+        return new TextDecoder().decode(out);
+      }
+
+      async function boot() {
+        const rawHash = location.hash.replace(/^#/, '');
+        const query = rawHash.includes('=')
+          ? rawHash.replace(/^stall-builder&/, '')
+          : location.search.replace(/^\?/, '');
+        if (query.includes('=')) {
+          const packed = new URLSearchParams(query).get('p');
+          if (packed) {
+            try {
+              workspace.dataset.preload = await inflatePacked(packed);
+            } catch {
+              workspace.dataset.preload = 'invalid';
+            }
+          }
+        }
+        const js = new TextDecoder().decode(decode64(bundleB64));
+        const mod = document.createElement('script');
+        mod.type = 'module';
+        mod.textContent = js;
+        document.head.append(mod);
+      }
+
+      void boot();
+    </script>
+    <!-- Cloudflare Web Analytics -->
+    <script
+      is:inline
+      type="module"
+      src="https://static.cloudflareinsights.com/beacon.min.js"
+      data-cf-beacon='{"token":"ed4d1d9fb2044d3f8b4399e408adbf13"}'
+    ></script>
+    <!-- End Cloudflare Web Analytics -->
+  </body>
+</html>

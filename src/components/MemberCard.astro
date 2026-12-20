@@ -1,18 +1,31 @@
 ---
-import type { Member } from '../data/members';
+import type { LocalizedMember, Member } from '../data/members';
+import { getSiteCopy } from '../data/siteCopy';
+import { DEFAULT_LOCALE, type Locale } from '../utils/paths';
 import AssetSlot from './AssetSlot.astro';
 
 interface Props {
-  member: Member;
+  member: Member | LocalizedMember;
   delay?: number;
+  locale?: Locale;
 }
-const { member, delay = 0 } = Astro.props;
+const { member, delay = 0, locale = DEFAULT_LOCALE } = Astro.props;
+const copy = getSiteCopy(locale);
+
+const displayTitle = member.traditionalChineseTitle;
+const displayRole =
+  'displayRole' in member
+    ? member.displayRole
+    : locale === 'ja'
+      ? member.japaneseRole
+      : member.role;
+const portraitAlt = copy.members.portraitAlt.replace('{name}', member.name);
 ---
 
 <article class:list={['member-card', 'reveal', `member-card--${member.id}`]} style={`--delay: ${delay}ms`}>
-  <AssetSlot src={member.image} alt={`Portrait of ${member.name}`} label={member.name} hint="Member image · square PNG" class="portrait-slot" />
+  <AssetSlot src={member.image} alt={portraitAlt} label={member.name} hint={copy.members.hint} class="portrait-slot" />
   <h3>{member.name}</h3>
-  <p class="member-title">{member.traditionalChineseTitle}</p>
-  <p class="member-role">{member.role}</p>
+  <p class="member-title">{displayTitle}</p>
+  <p class="member-role">{displayRole}</p>
   {member.instagramUrl && <a class="member-social" href={member.instagramUrl}>Instagram ↗</a>}
 </article>

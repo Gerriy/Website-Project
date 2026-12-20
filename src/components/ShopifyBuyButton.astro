@@ -1,11 +1,31 @@
 ---
-import { creatorFilters } from '../data/shopCreators';
-import { themeCollections } from '../data/shopCollections';
-import { withBase } from '../utils/paths';
+import { getCreatorFilters } from '../data/shopCreators';
+import { getThemeCollections } from '../data/shopCollections';
+import { getSiteCopy } from '../data/siteCopy';
+import { DEFAULT_LOCALE, withBase, type Locale } from '../utils/paths';
+
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = DEFAULT_LOCALE } = Astro.props;
+const shopCopy = getSiteCopy(locale).shop;
+const themeCollections = getThemeCollections(locale);
+const creatorFilters = getCreatorFilters(locale);
+const inlineI18n = {
+  statusLoading: shopCopy.statusLoading,
+  statusPreparing: shopCopy.statusPreparing,
+  errorReloadPage: shopCopy.errorReloadPage,
+  viewDetails: shopCopy.viewDetails,
+  addToCart: shopCopy.addToCart,
+  cartTitle: shopCopy.cartTitle,
+  subtotal: shopCopy.subtotal,
+  checkout: shopCopy.checkout,
+};
 ---
 
-<section class="section shell shopify-buy-section" aria-label="Shopping products">
-  <div class="shop-filter-panel reveal" aria-label="Shop filters">
+<section class="section shell shopify-buy-section" aria-label={shopCopy.sectionAria}>
+  <div class="shop-filter-panel reveal" aria-label={shopCopy.filtersAria}>
     <div class="shop-filter-dropdown" data-shop-filter-dropdown>
       <button
         class="shop-filter-trigger"
@@ -14,7 +34,7 @@ import { withBase } from '../utils/paths';
         aria-controls="shop-filter-menu"
         data-shop-filter-trigger
       >
-        <span data-shop-filter-current>作品分類</span>
+        <span data-shop-filter-current>{shopCopy.filterByTheme}</span>
         <img src={withBase('assets/images/ui/down-button.png')} alt="" aria-hidden="true" />
       </button>
 
@@ -27,7 +47,7 @@ import { withBase } from '../utils/paths';
           data-shop-filter-option
           data-filter-mode="theme"
         >
-          作品分類
+          {shopCopy.filterByTheme}
         </button>
         <button
           class="shop-filter-option"
@@ -37,12 +57,12 @@ import { withBase } from '../utils/paths';
           data-shop-filter-option
           data-filter-mode="creator"
         >
-          創作者分類
+          {shopCopy.filterByCreator}
         </button>
       </div>
     </div>
 
-    <div class="shop-filter-buttons" role="group" aria-label="作品分類" data-shop-filter-group="theme">
+    <div class="shop-filter-buttons" role="group" aria-label={shopCopy.filterByTheme} data-shop-filter-group="theme">
       {themeCollections.map((collection) => (
         <button
           class="shop-filter-button"
@@ -55,7 +75,7 @@ import { withBase } from '../utils/paths';
       ))}
     </div>
 
-    <div class="shop-filter-buttons" role="group" aria-label="創作者分類" data-shop-filter-group="creator" hidden>
+    <div class="shop-filter-buttons" role="group" aria-label={shopCopy.filterByCreator} data-shop-filter-group="creator" hidden>
       {creatorFilters.map((creator) => (
         <button
           class="shop-filter-button"
@@ -71,15 +91,16 @@ import { withBase } from '../utils/paths';
 
   <div class="shopify-buy-panel reveal" style="--delay: 90ms">
     <div id="collection-component-1782576872484" class="shopify-buy-mount"></div>
-    <p class="shopify-status" data-shopify-status>商品載入中…</p>
+    <p class="shopify-status" data-shopify-status>{shopCopy.statusLoading}</p>
     <noscript>
-      <p class="shopify-status">請啟用 JavaScript 以查看商品及結帳。</p>
+      <p class="shopify-status">{shopCopy.noscript}</p>
     </noscript>
   </div>
 </section>
 
 <script id="shop-collections-data" type="application/json" set:html={JSON.stringify(themeCollections)}></script>
 <script id="shop-creators-data" type="application/json" set:html={JSON.stringify(creatorFilters)}></script>
+<script id="shop-i18n-data" type="application/json" set:html={JSON.stringify(inlineI18n)}></script>
 
 <script is:inline>
   (() => {
@@ -88,6 +109,7 @@ import { withBase } from '../utils/paths';
     const statusNode = document.querySelector('[data-shopify-status]');
     const collectionDataNode = document.getElementById('shop-collections-data');
     const creatorDataNode = document.getElementById('shop-creators-data');
+    const i18nDataNode = document.getElementById('shop-i18n-data');
     const dropdown = document.querySelector('[data-shop-filter-dropdown]');
     const dropdownTrigger = document.querySelector('[data-shop-filter-trigger]');
     const dropdownMenu = document.querySelector('[data-shop-filter-menu]');
@@ -99,6 +121,7 @@ import { withBase } from '../utils/paths';
     const scriptURL = 'https://sdks.shopifycdn.com/buy-button/latest/buy-button-storefront.min.js';
     const collections = collectionDataNode ? JSON.parse(collectionDataNode.textContent || '[]') : [];
     const creators = creatorDataNode ? JSON.parse(creatorDataNode.textContent || '[]') : [];
+    const i18n = i18nDataNode ? JSON.parse(i18nDataNode.textContent || '{}') : {};
     let activeComponent = null;
     let activeKey = '';
     let shopifyUi = null;
@@ -140,13 +163,6 @@ import { withBase } from '../utils/paths';
         option.classList.toggle('is-active', isSelected);
         option.setAttribute('aria-selected', String(isSelected));
       });
-    };
-
-    const clearActiveComponent = () => {
-      activeComponent?.destroy?.();
-      activeComponent = null;
-      activeKey = '';
-      mountNode.replaceChildren();
     };
 
     const setFilterMode = (mode, label) => {
@@ -218,11 +234,11 @@ import { withBase } from '../utils/paths';
       activeComponent?.destroy?.();
       activeComponent = null;
       mountNode.replaceChildren();
-      setStatus('商品載入中…');
+      setStatus(i18n.statusLoading || '商品載入中…');
 
       const collectionId = await resolveCollectionId(item);
       if (!collectionId) {
-        setStatus('準備中...');
+        setStatus(i18n.statusPreparing || '準備中...');
         return;
       }
 
@@ -236,7 +252,7 @@ import { withBase } from '../utils/paths';
             layout: 'vertical',
             buttonDestination: 'modal',
             contents: { options: false },
-            text: { button: '查看詳情' },
+            text: { button: i18n.viewDetails || '查看詳情' },
             styles: {
               product: {
                 'text-align': 'center',
@@ -288,7 +304,7 @@ import { withBase } from '../utils/paths';
               button: false,
               buttonWithQuantity: true,
             },
-            text: { button: '加入購物車' },
+            text: { button: i18n.addToCart || '加入購物車' },
             styles: {
               product: {
                 '@media (min-width: 601px)': {
@@ -332,10 +348,10 @@ import { withBase } from '../utils/paths';
           },
           cart: {
             text: {
-              title: '購物車',
-              total: '小計',
+              title: i18n.cartTitle || '購物車',
+              total: i18n.subtotal || '小計',
               notice: '',
-              button: '結帳',
+              button: i18n.checkout || '結帳',
             },
             styles: {
               button: buttonStyles,
@@ -384,7 +400,7 @@ import { withBase } from '../utils/paths';
 
     const ShopifyBuyInit = () => {
       if (!window.ShopifyBuy || !window.ShopifyBuy.UI) {
-        setStatus('商品未能載入，請重新整理頁面。', true);
+        setStatus(i18n.errorReloadPage || '商品未能載入，請重新整理頁面。', true);
         return;
       }
 
@@ -399,7 +415,7 @@ import { withBase } from '../utils/paths';
           const defaultCollection = collections.find((collection) => collection.isDefault) || collections[0];
           renderCollection(defaultCollection, 'theme');
         })
-        .catch(() => setStatus('商品未能載入，請重新整理頁面。', true));
+        .catch(() => setStatus(i18n.errorReloadPage || '商品未能載入，請重新整理頁面。', true));
     };
 
     const loadScript = () => {
@@ -407,7 +423,7 @@ import { withBase } from '../utils/paths';
       script.async = true;
       script.src = scriptURL;
       script.onload = ShopifyBuyInit;
-      script.onerror = () => setStatus('商品未能載入，請重新整理頁面。', true);
+      script.onerror = () => setStatus(i18n.errorReloadPage || '商品未能載入，請重新整理頁面。', true);
       (document.head || document.body).appendChild(script);
     };
 

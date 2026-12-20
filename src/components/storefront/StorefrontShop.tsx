@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { getSiteCopy } from '../../data/siteCopy';
 import { buildProductTagBadges } from '../../data/shopTags';
 import {
   addCartLine,
@@ -13,19 +14,19 @@ import {
   updateCartLine,
   type Cart,
   type Product,
-  type ProductVariant,
   type StorefrontConfig,
   type StorefrontCountryCode,
 } from '../../lib/shopifyStorefront';
 import {
   DEFAULT_STOREFRONT_COUNTRY,
-  STOREFRONT_MARKETS,
   clearStoredCartId,
   formatStorefrontMoney,
+  getStorefrontMarkets,
   persistCartId,
   readStoredCartId,
   resolveInitialStorefrontCountry,
 } from '../../lib/storefrontMarkets';
+import type { Locale } from '../../utils/paths';
 
 interface FilterItem {
   slug: string;
@@ -39,6 +40,7 @@ interface StorefrontShopProps {
   creatorFilters: FilterItem[];
   config: StorefrontConfig;
   downIconSrc: string;
+  locale?: Locale;
 }
 
 type FilterMode = 'theme' | 'creator';
@@ -61,23 +63,35 @@ function firstAvailableVariant(product: Product) {
   return product.variants.find((variant) => variant.availableForSale) || product.variants[0] || null;
 }
 
-function ProductTagList({ tags }: { tags?: string[] }) {
+function ProductTagList({
+  tags,
+  locale,
+  ariaLabel,
+}: {
+  tags?: string[];
+  locale: Locale;
+  ariaLabel: string;
+}) {
   const badges = buildProductTagBadges(tags || []);
   if (!badges.length) return null;
 
   return (
-    <div className="storefront-tags" aria-label="Product tags">
-      {badges.map((tag) => (
-        <span
-          key={`${tag.category}-${tag.sourceTag}`}
-          className={`storefront-tag storefront-tag-${tag.category.toLowerCase()}`}
-          style={{ '--tag-color': tag.color } as React.CSSProperties}
-          title={`${tag.displayEn} / ${tag.displayCn}`}
-        >
-          {tag.category === 'Creator' && <i aria-hidden="true" />}
-          <span>{tag.displayCn}</span>
-        </span>
-      ))}
+    <div className="storefront-tags" aria-label={ariaLabel}>
+      {badges.map((tag) => {
+        const displayLabel =
+          locale === 'en' ? tag.displayEn : locale === 'ja' ? tag.displayJa : tag.displayCn;
+        return (
+          <span
+            key={`${tag.category}-${tag.sourceTag}`}
+            className={`storefront-tag storefront-tag-${tag.category.toLowerCase()}`}
+            style={{ '--tag-color': tag.color } as React.CSSProperties}
+            title={`${tag.displayEn} / ${tag.displayJa} / ${tag.displayCn}`}
+          >
+            {tag.category === 'Creator' && <i aria-hidden="true" />}
+            <span>{displayLabel}</span>
+          </span>
+        );
+      })}
     </div>
   );
 }
@@ -87,7 +101,11 @@ export default function StorefrontShop({
   creatorFilters,
   config,
   downIconSrc,
+  locale = 'zh',
 }: StorefrontShopProps) {
+  const shopCopy = useMemo(() => getSiteCopy(locale).shop, [locale]);
+  const markets = useMemo(() => getStorefrontMarkets(locale), [locale]);
+
   const [filterMode, setFilterModeState] = useState<FilterMode>('theme');
   const [countryCode, setCountryCode] = useState<StorefrontCountryCode>(DEFAULT_STOREFRONT_COUNTRY);
   const [marketReady, setMarketReady] = useState(false);
@@ -98,7 +116,7 @@ export default function StorefrontShop({
   const [products, setProducts] = useState<Product[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const listEnd = useRef<HTMLDivElement>(null);
-  const [status, setStatus] = useState('商品載入中…');
+  const [status, setStatus] = useState(shopCopy.statusLoading);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [activeProduct, setActiveProduct] = useState<Product | null>(null);
@@ -149,19 +167,19 @@ export default function StorefrontShop({
       if (!configured) {
         setLoading(false);
         setStatus('');
-        setError('Storefront API 尚未設定。請先加入 PUBLIC_SHOPIFY_STOREFRONT_TOKEN。');
+        setError(shopCopy.errorNotConfigured);
         return;
       }
 
       const collectionId = activeFilter?.collectionId;
       if (!isAllFilter && !collectionId) {
         setLoading(false);
-        setStatus('準備中...');
+        setStatus(shopCopy.statusPreparing);
         return;
       }
 
       setLoading(true);
-      setStatus(after ? '' : searchTerm ? '搜尋中…' : '商品載入中…');
+      setStatus(after ? '' : searchTerm ? shopCopy.statusSearching : shopCopy.statusLoading);
 
       try {
         const result = isAllFilter || !collectionId
@@ -184,12 +202,12 @@ export default function StorefrontShop({
       } catch (shopifyError) {
         if (requestId !== productRequestId.current) return;
         setStatus('');
-        setError(shopifyError instanceof Error ? shopifyError.message : '商品未能載入，請稍後再試。');
+        setError(shopifyError instanceof Error ? shopifyError.message : shopCopy.errorLoadFailed);
       } finally {
         if (requestId === productRequestId.current) setLoading(false);
       }
     },
-    [activeFilter, config, configured, countryCode, isAllFilter, marketReady, searchTerm],
+    [activeFilter, config, configured, countryCode, isAllFilter, marketReady, searchTerm, shopCopy],
   );
 
   useEffect(() => {
@@ -245,7 +263,7 @@ export default function StorefrontShop({
       } catch {
         if (!cancelled) {
           clearStoredCartId(window.localStorage);
-          setCartMessage('原有購物車未能切換至目前地區，請重新加入商品。');
+          setCartMessage(shopCopy.errorCartMarketReset);
         }
       }
     };
@@ -255,7 +273,7 @@ export default function StorefrontShop({
     return () => {
       cancelled = true;
     };
-  }, [config, configured, countryCode, marketReady]);
+  }, [config, configured, countryCode, marketReady, shopCopy]);
 
   useEffect(() => {
     window.dispatchEvent(
@@ -306,7 +324,7 @@ export default function StorefrontShop({
       setCart(updatedCart);
     } catch (cartError) {
       setCountryCode(previousCountryCode);
-      setCartMessage(cartError instanceof Error ? cartError.message : '購物車未能切換地區，請稍後再試。');
+      setCartMessage(cartError instanceof Error ? cartError.message : shopCopy.errorCartMarketSwitch);
     } finally {
       setCartBusy(false);
     }
@@ -358,7 +376,7 @@ export default function StorefrontShop({
         setCartOpen(true);
         closeProduct();
       } catch (cartError) {
-        setCartMessage(cartError instanceof Error ? cartError.message : '未能加入購物車，請稍後再試。');
+        setCartMessage(cartError instanceof Error ? cartError.message : shopCopy.errorCartAdd);
       }
     } finally {
       setCartBusy(false);
@@ -377,19 +395,24 @@ export default function StorefrontShop({
           : await updateCartLine(config, cart.id, lineId, nextQuantity);
       persistCart(nextCart);
     } catch (cartError) {
-      setCartMessage(cartError instanceof Error ? cartError.message : '購物車未能更新，請稍後再試。');
+      setCartMessage(cartError instanceof Error ? cartError.message : shopCopy.errorCartUpdate);
     } finally {
       setCartBusy(false);
     }
   };
 
+  const filterModeLabel = filterMode === 'theme' ? shopCopy.filterByTheme : shopCopy.filterByCreator;
+  const searchPlaceholder = isAllFilter
+    ? shopCopy.searchAllPlaceholder
+    : shopCopy.searchFilterPlaceholder.replace('{filter}', activeFilter?.label || '');
+
   return (
-    <section className="section shell shopify-buy-section storefront-shop" aria-label="Storefront API shopping products">
-      <div className="shop-filter-panel reveal is-visible" aria-label="Shop filters">
+    <section className="section shell shopify-buy-section storefront-shop" aria-label={shopCopy.sectionAria}>
+      <div className="shop-filter-panel reveal is-visible" aria-label={shopCopy.filtersAria}>
         <div className="storefront-market-row">
-          <span className="storefront-market-caption">地區</span>
-          <div className="storefront-market-switch" role="group" aria-label="選擇地區及貨幣">
-            {STOREFRONT_MARKETS.map((market) => (
+          <span className="storefront-market-caption">{shopCopy.regionCaption}</span>
+          <div className="storefront-market-switch" role="group" aria-label={shopCopy.regionGroupAria}>
+            {markets.map((market) => (
               <button
                 key={market.countryCode}
                 className="storefront-market-option"
@@ -412,7 +435,7 @@ export default function StorefrontShop({
         >
           <div>
             <p>
-              注意：臺幣價目表目前只供用作參考。香港地區用家請選擇
+              {shopCopy.twNoticeBefore}
               <button
                 className="storefront-market-option storefront-market-notice-action"
                 type="button"
@@ -420,10 +443,10 @@ export default function StorefrontShop({
                 tabIndex={countryCode === 'TW' ? 0 : -1}
                 onClick={() => selectMarket('HK')}
               >
-                <span>香港</span>
+                <span>{shopCopy.hkLabel}</span>
                 <strong>HK$</strong>
               </button>
-              。
+              {shopCopy.twNoticeAfter}
             </p>
           </div>
         </div>
@@ -436,7 +459,7 @@ export default function StorefrontShop({
             aria-controls="storefront-filter-menu"
             onClick={() => setDropdownOpen((open) => !open)}
           >
-            <span>{filterMode === 'theme' ? '作品分類' : '創作者分類'}</span>
+            <span>{filterModeLabel}</span>
             <img src={downIconSrc} alt="" aria-hidden="true" />
           </button>
 
@@ -448,7 +471,7 @@ export default function StorefrontShop({
               aria-selected={filterMode === 'theme'}
               onClick={() => setFilterMode('theme')}
             >
-              作品分類
+              {shopCopy.filterByTheme}
             </button>
             <button
               className={`shop-filter-option${filterMode === 'creator' ? ' is-active' : ''}`}
@@ -457,12 +480,12 @@ export default function StorefrontShop({
               aria-selected={filterMode === 'creator'}
               onClick={() => setFilterMode('creator')}
             >
-              創作者分類
+              {shopCopy.filterByCreator}
             </button>
           </div>
         </div>
 
-        <div className="shop-filter-buttons" role="group" aria-label={filterMode === 'theme' ? '作品分類' : '創作者分類'}>
+        <div className="shop-filter-buttons" role="group" aria-label={filterModeLabel}>
           {activeFilters.map((filter) => (
             <button
               key={filter.slug}
@@ -477,12 +500,12 @@ export default function StorefrontShop({
         </div>
 
         <label className="storefront-search">
-          <span>搜尋商品</span>
+          <span>{shopCopy.searchLabel}</span>
           <input
             value={searchInput}
             onChange={(event) => setSearchInput(event.currentTarget.value)}
             type="search"
-            placeholder={isAllFilter ? '搜尋全部商品' : `搜尋 ${activeFilter?.label || ''}`}
+            placeholder={searchPlaceholder}
           />
         </label>
       </div>
@@ -490,14 +513,14 @@ export default function StorefrontShop({
       <div className="shopify-buy-panel reveal is-visible storefront-panel" style={{ '--delay': '90ms' } as React.CSSProperties}>
         {!configured && (
           <div className="storefront-config-warning">
-            <strong>Storefront API 尚未設定</strong>
-            <p>請在本機 `.env` 或 GitHub Variables 加入 PUBLIC_SHOPIFY_STOREFRONT_TOKEN。</p>
+            <strong>{shopCopy.configWarningTitle}</strong>
+            <p>{shopCopy.configWarningBody}</p>
           </div>
         )}
 
         {error && !nextCursor && <p className="shopify-status is-error">{error}</p>}
         {status && !error && <p className="shopify-status">{status}</p>}
-        {!status && !error && !loading && !nextCursor && !products.length && <p className="shopify-status">沒有找到商品</p>}
+        {!status && !error && !loading && !nextCursor && !products.length && <p className="shopify-status">{shopCopy.statusEmpty}</p>}
 
         <div className="storefront-grid" aria-busy={loading}>
           {products.map((product) => {
@@ -505,13 +528,13 @@ export default function StorefrontShop({
             return (
               <article className="storefront-card" key={product.id}>
                 <button className="storefront-card-image" type="button" onClick={() => openProduct(product)}>
-                  {image ? <img src={image.url} alt={image.altText || product.title} loading="lazy" /> : <span>Image pending</span>}
-                  {!product.availableForSale && <em>暫時售罄</em>}
+                  {image ? <img src={image.url} alt={image.altText || product.title} loading="lazy" /> : <span>{shopCopy.imagePending}</span>}
+                  {!product.availableForSale && <em>{shopCopy.soldOut}</em>}
                 </button>
                 <h2>{product.title}</h2>
                 <p>{formatProductPrice(product)}</p>
                 <button className="primary-button storefront-card-button" type="button" onClick={() => openProduct(product)}>
-                  查看詳情
+                  {shopCopy.viewDetails}
                 </button>
               </article>
             );
@@ -520,11 +543,11 @@ export default function StorefrontShop({
 
         {nextCursor && (
           <div className="storefront-load-more" ref={listEnd} role="status">
-            {loading ? '載入中…' : (error || typeof IntersectionObserver === 'undefined') && (
+            {loading ? shopCopy.statusLoadingMore : (error || typeof IntersectionObserver === 'undefined') && (
               <div>
                 {error && <p className="shopify-status is-error">{error}</p>}
                 <button className="primary-button" type="button" onClick={() => loadProducts(nextCursor)}>
-                  {error ? '重試' : '載入更多'}
+                  {error ? shopCopy.retry : shopCopy.loadMore}
                 </button>
               </div>
             )}
@@ -535,95 +558,99 @@ export default function StorefrontShop({
       {activeProduct && (
         <div className="storefront-overlay" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && closeProduct()}>
           <section className="storefront-modal" role="dialog" aria-modal="true" aria-labelledby="storefront-product-title">
-            <button className="storefront-close" type="button" onClick={closeProduct} aria-label="Close product detail">
+            <button className="storefront-close" type="button" onClick={closeProduct} aria-label={shopCopy.closeProductAria}>
               ×
             </button>
             <div className="storefront-modal-body">
-            <div className="storefront-modal-gallery">
-              {activeImageUrl ? <img src={activeImageUrl} alt={activeProduct.title} /> : <div className="storefront-image-placeholder">Image pending</div>}
-              {activeProduct.images.length > 1 && (
-                <div className="storefront-thumbs">
-                  {activeProduct.images.map((image) => (
-                    <button
-                      key={image.url}
-                      type="button"
-                      className={activeImageUrl === image.url ? 'is-active' : ''}
-                      onClick={() => setActiveImageUrl(image.url)}
-                    >
-                      <img src={image.url} alt={image.altText || activeProduct.title} />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div className="storefront-modal-copy">
-              <h2 id="storefront-product-title">{activeProduct.title}</h2>
-              <ProductTagList tags={activeProduct.tags} />
-              <p className="storefront-price">{selectedVariant ? formatStorefrontMoney(selectedVariant.price) : formatProductPrice(activeProduct)}</p>
-              {activeProduct.descriptionHtml ? (
-                <div className="storefront-description" dangerouslySetInnerHTML={{ __html: activeProduct.descriptionHtml }} />
-              ) : (
-                activeProduct.description && <p className="storefront-description">{activeProduct.description}</p>
-              )}
-
-              {activeProduct.variants.length > 1 && (
-                <label className="storefront-select">
-                  <span>款式</span>
-                  <select
-                    value={selectedVariantId}
-                    onChange={(event) => {
-                      const nextVariant = activeProduct.variants.find((variant) => variant.id === event.currentTarget.value);
-                      setSelectedVariantId(event.currentTarget.value);
-                      if (nextVariant?.image?.url) setActiveImageUrl(nextVariant.image.url);
-                    }}
-                  >
-                    {activeProduct.variants.map((variant) => (
-                      <option key={variant.id} value={variant.id} disabled={!variant.availableForSale}>
-                        {variant.title}
-                        {!variant.availableForSale ? ' — 暫時售罄' : ''}
-                      </option>
+              <div className="storefront-modal-gallery">
+                {activeImageUrl ? <img src={activeImageUrl} alt={activeProduct.title} /> : <div className="storefront-image-placeholder">{shopCopy.imagePending}</div>}
+                {activeProduct.images.length > 1 && (
+                  <div className="storefront-thumbs">
+                    {activeProduct.images.map((image) => (
+                      <button
+                        key={image.url}
+                        type="button"
+                        className={activeImageUrl === image.url ? 'is-active' : ''}
+                        onClick={() => setActiveImageUrl(image.url)}
+                      >
+                        <img src={image.url} alt={image.altText || activeProduct.title} />
+                      </button>
                     ))}
-                  </select>
+                  </div>
+                )}
+              </div>
+              <div className="storefront-modal-copy">
+                <h2 id="storefront-product-title">{activeProduct.title}</h2>
+                <ProductTagList tags={activeProduct.tags} locale={locale} ariaLabel={shopCopy.productTagsAria} />
+                <p className="storefront-price">{selectedVariant ? formatStorefrontMoney(selectedVariant.price) : formatProductPrice(activeProduct)}</p>
+                {activeProduct.descriptionHtml ? (
+                  <div className="storefront-description" dangerouslySetInnerHTML={{ __html: activeProduct.descriptionHtml }} />
+                ) : (
+                  activeProduct.description && <p className="storefront-description">{activeProduct.description}</p>
+                )}
+
+                {activeProduct.variants.length > 1 && (
+                  <label className="storefront-select">
+                    <span>{shopCopy.variantLabel}</span>
+                    <select
+                      value={selectedVariantId}
+                      onChange={(event) => {
+                        const nextVariant = activeProduct.variants.find((variant) => variant.id === event.currentTarget.value);
+                        setSelectedVariantId(event.currentTarget.value);
+                        if (nextVariant?.image?.url) setActiveImageUrl(nextVariant.image.url);
+                      }}
+                    >
+                      {activeProduct.variants.map((variant) => (
+                        <option key={variant.id} value={variant.id} disabled={!variant.availableForSale}>
+                          {variant.title}
+                          {!variant.availableForSale ? ` — ${shopCopy.soldOut}` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+
+                <label className="storefront-quantity">
+                  <span>{shopCopy.quantityLabel}</span>
+                  <input
+                    type="number"
+                    min="1"
+                    value={quantity}
+                    onChange={(event) => setQuantity(Math.max(1, Number(event.currentTarget.value) || 1))}
+                  />
                 </label>
-              )}
 
-              <label className="storefront-quantity">
-                <span>數量</span>
-                <input
-                  type="number"
-                  min="1"
-                  value={quantity}
-                  onChange={(event) => setQuantity(Math.max(1, Number(event.currentTarget.value) || 1))}
-                />
-              </label>
-
-              <button
-                className="primary-button storefront-add"
-                type="button"
-                disabled={!selectedVariant?.availableForSale || cartBusy}
-                onClick={addSelectedToCart}
-              >
-                {!selectedVariant?.availableForSale ? '暫時售罄' : cartBusy ? '加入中…' : '加入購物車'}
-              </button>
-              {cartMessage && <p className="shopify-status is-error">{cartMessage}</p>}
-            </div>
+                <button
+                  className="primary-button storefront-add"
+                  type="button"
+                  disabled={!selectedVariant?.availableForSale || cartBusy}
+                  onClick={addSelectedToCart}
+                >
+                  {!selectedVariant?.availableForSale
+                    ? shopCopy.soldOut
+                    : cartBusy
+                      ? shopCopy.addingToCart
+                      : shopCopy.addToCart}
+                </button>
+                {cartMessage && <p className="shopify-status is-error">{cartMessage}</p>}
+              </div>
             </div>
           </section>
         </div>
       )}
 
       <div className={`storefront-cart-shell${cartOpen ? ' is-open' : ''}`} aria-hidden={!cartOpen}>
-        <button className="storefront-cart-backdrop" type="button" onClick={() => setCartOpen(false)} aria-label="Close cart" />
-        <aside className="storefront-cart-drawer" aria-label="購物車">
+        <button className="storefront-cart-backdrop" type="button" onClick={() => setCartOpen(false)} aria-label={shopCopy.closeCartAria} />
+        <aside className="storefront-cart-drawer" aria-label={shopCopy.cartTitle}>
           <div className="storefront-cart-header">
-            <h2>購物車</h2>
-            <button type="button" onClick={() => setCartOpen(false)} aria-label="Close cart">
+            <h2>{shopCopy.cartTitle}</h2>
+            <button type="button" onClick={() => setCartOpen(false)} aria-label={shopCopy.closeCartAria}>
               ×
             </button>
           </div>
 
           {!cart?.lines.length ? (
-            <p className="storefront-empty-cart">購物車暫時是空的。</p>
+            <p className="storefront-empty-cart">{shopCopy.emptyCart}</p>
           ) : (
             <div className="storefront-cart-lines">
               {cart.lines.map((line) => (
@@ -642,7 +669,7 @@ export default function StorefrontShop({
                         +
                       </button>
                       <button type="button" disabled={cartBusy} onClick={() => changeCartQuantity(line.id, 0)}>
-                        移除
+                        {shopCopy.remove}
                       </button>
                     </div>
                   </div>
@@ -655,11 +682,11 @@ export default function StorefrontShop({
 
           <div className="storefront-cart-footer">
             <div>
-              <span>小計</span>
+              <span>{shopCopy.subtotal}</span>
               <strong>{formatStorefrontMoney(cart?.subtotal)}</strong>
             </div>
             <a className={`primary-button${!cart?.checkoutUrl ? ' is-disabled' : ''}`} href={cart?.checkoutUrl || '#'} rel="noopener noreferrer">
-              結帳
+              {shopCopy.checkout}
             </a>
           </div>
         </aside>

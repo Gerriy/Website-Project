@@ -1,13 +1,16 @@
 ---
 import MemberCard from './MemberCard.astro';
-import { members } from '../data/members';
+import { getLocalizedMembers } from '../data/members';
+import { DEFAULT_LOCALE, type Locale } from '../utils/paths';
 
 interface Props {
   class?: string;
+  locale?: Locale;
 }
-const { class: className } = Astro.props;
+const { class: className, locale = DEFAULT_LOCALE } = Astro.props;
+const localizedMembers = getLocalizedMembers(locale);
 ---
 
 <div class:list={['member-grid', className]}>
-  {members.map((member, index) => <MemberCard member={member} delay={(index % 3) * 70} />)}
+  {localizedMembers.map((member, index) => <MemberCard member={member} delay={(index % 3) * 70} locale={locale} />)}
 </div>

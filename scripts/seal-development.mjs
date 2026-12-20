@@ -2,11 +2,17 @@ import { existsSync, unlinkSync, writeFileSync } from 'node:fs';
 import {
   decodeShareKey,
   encryptShares,
+  publicBundle,
   readSharedPresets,
+  sealPublicTools,
   sealWorkspace,
   shareBundle,
   teamBundle,
 } from '../src/development/bundle.mjs';
+
+const publicPacked = await sealPublicTools();
+writeFileSync(publicBundle, publicPacked);
+console.log('Public tools bundle ready in', publicBundle);
 
 const password = process.env.TEAM_PREVIEW_PASSWORD;
 if (!password?.trim() || (password.trim().length < 20 && process.env.TEAM_PREVIEW_ALLOW_SHORT !== 'true')) {

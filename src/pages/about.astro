@@ -1,22 +1,5 @@
 ---
-import BaseLayout from '../layouts/BaseLayout.astro';
-import MemberGrid from '../components/MemberGrid.astro';
-import EventTimeline from '../components/EventTimeline.astro';
-import SectionHeading from '../components/SectionHeading.astro';
-import { siteCopy } from '../data/siteCopy';
+import AboutPage from '../components/pages/AboutPage.astro';
 ---
 
-<BaseLayout title={siteCopy.metadata.aboutTitle} description={siteCopy.metadata.aboutDescription} page="about" paperMain>
-  <section class="page-hero page-hero-compact shell" aria-labelledby="about-page-title">
-    <h1 id="about-page-title" class="reveal">MASTA DAN</h1>
-  </section>
-
-  <EventTimeline />
-
-  <section class="section shell" id="members" aria-labelledby="all-members-heading">
-    <div class="reveal"><SectionHeading heading="MEMBERS" id="all-members-heading" /></div>
-    <MemberGrid />
-  </section>
-
-  <a class="back-to-top" href="#top" aria-label="Back to top"></a>
-</BaseLayout>
+<AboutPage locale="zh" />

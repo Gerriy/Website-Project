@@ -1,16 +1,30 @@
 import type { Money, StorefrontCountryCode } from './shopifyStorefront';
+import type { Locale } from '../utils/paths';
 
 export const DEFAULT_STOREFRONT_COUNTRY: StorefrontCountryCode = 'HK';
 export const CART_STORAGE_KEY = 'masta-dan-storefront-cart-id';
 
-export const STOREFRONT_MARKETS: Array<{
+export interface StorefrontMarketOption {
   countryCode: StorefrontCountryCode;
   countryLabel: string;
   currencyLabel: string;
-}> = [
-  { countryCode: 'HK', countryLabel: '香港', currencyLabel: 'HK$' },
-  { countryCode: 'TW', countryLabel: '台灣', currencyLabel: 'NT$' },
-];
+}
+
+const MARKET_LABELS: Record<Locale, Record<StorefrontCountryCode, string>> = {
+  zh: { HK: '香港', TW: '台灣' },
+  en: { HK: 'Hong Kong', TW: 'Taiwan' },
+  ja: { HK: '香港', TW: '台湾' },
+};
+
+export function getStorefrontMarkets(locale: Locale = 'zh'): StorefrontMarketOption[] {
+  const labels = MARKET_LABELS[locale] ?? MARKET_LABELS.zh;
+  return [
+    { countryCode: 'HK', countryLabel: labels.HK, currencyLabel: 'HK$' },
+    { countryCode: 'TW', countryLabel: labels.TW, currencyLabel: 'NT$' },
+  ];
+}
+
+export const STOREFRONT_MARKETS: StorefrontMarketOption[] = getStorefrontMarkets('zh');
 
 const LEGACY_CART_STORAGE_KEYS = [`${CART_STORAGE_KEY}-hk`, `${CART_STORAGE_KEY}-tw`];
 const LOCAL_DEVELOPMENT_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);

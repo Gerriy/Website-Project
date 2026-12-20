@@ -1,45 +1,70 @@
 ---
-import { siteCopy } from '../data/siteCopy';
-import { withBase } from '../utils/paths';
+import { getSiteCopy } from '../data/siteCopy';
+import {
+  DEFAULT_LOCALE,
+  LOCALES,
+  LOCALE_HTML_LANG,
+  LOCALE_LABELS,
+  switchLocalePath,
+  withBase,
+  withLocale,
+  type Locale,
+} from '../utils/paths';
 
 interface Props {
-  currentPage: 'home' | 'about' | 'shop' | 'terms';
+  currentPage: 'home' | 'about' | 'shop' | 'tools' | 'terms';
+  locale?: Locale;
 }
 
-const { currentPage } = Astro.props;
-const homeHref = withBase('');
-const aboutHref = withBase('about/');
-const shopHref = withBase('shop/');
-const contactHref = currentPage === 'home' ? '#contact' : withBase('index.html#contact');
+const { currentPage, locale = DEFAULT_LOCALE } = Astro.props;
+const copy = getSiteCopy(locale);
+const homeHref = withLocale(locale, '');
+const aboutHref = withLocale(locale, 'about/');
+const shopHref = withLocale(locale, 'shop/');
+const toolsHref = withLocale(locale, 'tools/');
+const contactHref = currentPage === 'home' ? '#contact' : `${homeHref}#contact`;
 const isStorefrontShop = currentPage === 'shop' && !Astro.url.pathname.includes('/shop-buy-button-archive');
 ---
 
 <header class="site-header" id="top" data-header>
   <div class="shell header-inner">
-    <a class="brand" href={homeHref} aria-label={`${siteCopy.brand.english} home`}>
+    <a class="brand" href={homeHref} aria-label={copy.accessibility.brandHome}>
       <img class="brand-logo" src={withBase('assets/images/brand/logo.png')} alt="" />
     </a>
 
     <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-navigation">
-      <span class="sr-only">Toggle navigation</span><span></span><span></span><span></span>
+      <span class="sr-only">{copy.accessibility.toggleNav}</span><span></span><span></span><span></span>
     </button>
 
-    <nav class="primary-nav" id="primary-navigation" aria-label="Primary navigation">
-      <a class:list={{ 'is-active': currentPage === 'home' }} href={homeHref} aria-current={currentPage === 'home' ? 'page' : undefined}>{siteCopy.navigation.home}</a>
-      <a class:list={{ 'is-active': currentPage === 'about' }} href={aboutHref} aria-current={currentPage === 'about' ? 'page' : undefined}>{siteCopy.navigation.about}</a>
-      <a class:list={{ 'is-active': currentPage === 'shop' }} href={shopHref} aria-current={currentPage === 'shop' ? 'page' : undefined}>{siteCopy.navigation.shopping}</a>
-      <a href={contactHref}>{siteCopy.navigation.contacts}</a>
-      <span class="future-link" title="Coming soon">{siteCopy.navigation.apps} <small>{siteCopy.navigation.comingSoon}</small></span>
+    <nav class="primary-nav" id="primary-navigation" aria-label={copy.accessibility.primaryNav}>
+      <a class:list={{ 'is-active': currentPage === 'home' }} href={homeHref} aria-current={currentPage === 'home' ? 'page' : undefined}>{copy.navigation.home}</a>
+      <a class:list={{ 'is-active': currentPage === 'about' }} href={aboutHref} aria-current={currentPage === 'about' ? 'page' : undefined}>{copy.navigation.about}</a>
+      <a class:list={{ 'is-active': currentPage === 'shop' }} href={shopHref} aria-current={currentPage === 'shop' ? 'page' : undefined}>{copy.navigation.shopping}</a>
+      <a href={contactHref}>{copy.navigation.contacts}</a>
+      <a class:list={{ 'nav-badge-link': true, 'is-active': currentPage === 'tools' }} href={toolsHref} aria-current={currentPage === 'tools' ? 'page' : undefined}>{copy.navigation.tools} <small class="nav-badge-new">{copy.navigation.newBadge}</small></a>
+      <span class="future-link" title={copy.navigation.comingSoonTitle}>{copy.navigation.apps} <small>{copy.navigation.comingSoon}</small></span>
     </nav>
 
     <div class="header-actions">
-      <div class="language-switch" aria-label="Language selection">
-        <span aria-current="true">繁中</span><span aria-hidden="true">/</span><span aria-disabled="true" title="English site coming soon">EN <small>Soon</small></span>
-      </div>
+      <nav class="language-switch" aria-label={copy.accessibility.languageSelection}>
+        {LOCALES.map((targetLocale, index) => (
+          <>
+            {index > 0 && <span aria-hidden="true">/</span>}
+            <a
+              href={switchLocalePath(Astro.url.pathname, targetLocale)}
+              lang={LOCALE_HTML_LANG[targetLocale]}
+              hreflang={LOCALE_HTML_LANG[targetLocale]}
+              aria-current={targetLocale === locale ? 'page' : undefined}
+            >
+              {LOCALE_LABELS[targetLocale]}
+            </a>
+          </>
+        ))}
+      </nav>
       <a
         class:list={{ 'cart-reserve': true, 'cart-reserve-storefront': isStorefrontShop }}
         href={shopHref}
-        aria-label={isStorefrontShop ? 'Open shopping cart' : 'Open shopping page'}
+        aria-label={isStorefrontShop ? copy.accessibility.openCart : copy.accessibility.openShop}
         data-storefront-header-cart={isStorefrontShop ? 'true' : undefined}
       >
         <img src={withBase('assets/images/ui/shopping-cart.png')} alt="" aria-hidden="true" />

@@ -1,0 +1,30 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import MemberGrid from '../MemberGrid.astro';
+import EventTimeline from '../EventTimeline.astro';
+import SectionHeading from '../SectionHeading.astro';
+import { getSiteCopy } from '../../data/siteCopy';
+import { DEFAULT_LOCALE, type Locale } from '../../utils/paths';
+
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = DEFAULT_LOCALE } = Astro.props;
+const copy = getSiteCopy(locale);
+---
+
+<BaseLayout title={copy.metadata.aboutTitle} description={copy.metadata.aboutDescription} page="about" locale={locale} paperMain>
+  <section class="page-hero page-hero-compact shell" aria-labelledby="about-page-title">
+    <h1 id="about-page-title" class="reveal">{copy.journey.pageHeading}</h1>
+  </section>
+
+  <EventTimeline locale={locale} />
+
+  <section class="section shell" id="members" aria-labelledby="all-members-heading">
+    <div class="reveal"><SectionHeading heading={copy.members.aboutPageHeading} id="all-members-heading" /></div>
+    <MemberGrid locale={locale} />
+  </section>
+
+  <a class="back-to-top" href="#top" aria-label={copy.accessibility.backToTop}></a>
+</BaseLayout>

@@ -2,19 +2,33 @@
 import AssetSlot from './AssetSlot.astro';
 import ShopifyPlaceholder from './ShopifyPlaceholder.astro';
 import SectionHeading from './SectionHeading.astro';
-import { siteCopy } from '../data/siteCopy';
+import { getSiteCopy } from '../data/siteCopy';
+import { DEFAULT_LOCALE, type Locale } from '../utils/paths';
+
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = DEFAULT_LOCALE } = Astro.props;
+const copy = getSiteCopy(locale);
 ---
 
 <section class="section shell catalogue-preview" aria-labelledby="catalogue-heading">
-  <div class="reveal"><SectionHeading kicker={siteCopy.catalogue.kicker} heading={siteCopy.catalogue.heading} id="catalogue-heading" /></div>
-  <p class="catalogue-intro reveal">{siteCopy.catalogue.body}</p>
+  <div class="reveal"><SectionHeading kicker={copy.catalogue.kicker} heading={copy.catalogue.heading} id="catalogue-heading" /></div>
+  <p class="catalogue-intro reveal">{copy.catalogue.body}</p>
   <div class="product-grid">
     {[1, 2, 3].map((number, index) => (
       <article class="product-card reveal" style={`--delay: ${index * 70}ms`}>
-        <AssetSlot src={`assets/images/products/product-${number}.webp`} alt={`Future product ${number}`} label={`Product ${number}`} hint="Product image · 4:5 WebP" class="product-image" />
-        <div class="product-copy"><p class="product-name">Product title pending</p><span>Price pending</span></div>
+        <AssetSlot
+          src={`assets/images/products/product-${number}.webp`}
+          alt={copy.catalogue.productAlt.replace('{number}', String(number))}
+          label={copy.catalogue.productLabel.replace('{number}', String(number))}
+          hint={copy.catalogue.productHint}
+          class="product-image"
+        />
+        <div class="product-copy"><p class="product-name">{copy.catalogue.titlePending}</p><span>{copy.catalogue.pricePending}</span></div>
       </article>
     ))}
   </div>
-  <div class="reveal"><ShopifyPlaceholder /></div>
+  <div class="reveal"><ShopifyPlaceholder locale={locale} /></div>
 </section>

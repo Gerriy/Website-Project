@@ -1,0 +1,11 @@
+---
+import DevelopmentPage from '../../../components/pages/DevelopmentPage.astro';
+import { hasPreview } from '../../../development/bundle.mjs';
+
+export function getStaticPaths() {
+  const local = import.meta.env.DEV && import.meta.env.DEVELOPMENT_PASSWORD;
+  return hasPreview(local || undefined) ? [{ params: { tool: undefined } }] : [];
+}
+---
+
+<DevelopmentPage locale="en" />

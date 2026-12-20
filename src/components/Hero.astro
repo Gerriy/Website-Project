@@ -1,7 +1,14 @@
 ---
 import AssetSlot from './AssetSlot.astro';
-import { siteCopy } from '../data/siteCopy';
-import { withBase } from '../utils/paths';
+import { getSiteCopy } from '../data/siteCopy';
+import { DEFAULT_LOCALE, withBase, type Locale } from '../utils/paths';
+
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = DEFAULT_LOCALE } = Astro.props;
+const copy = getSiteCopy(locale);
 
 const layerBase = 'assets/images/hero/layers';
 const heroCharacters = [
@@ -51,12 +58,12 @@ const heroCharacters = [
 ---
 
 <section class="hero shell hero-layered has-hero-image" aria-labelledby="hero-title">
-  <h1 id="hero-title" class="sr-only">{siteCopy.hero.titleFirst} {siteCopy.hero.titleSecond}</h1>
+  <h1 id="hero-title" class="sr-only">{copy.hero.titleFirst} {copy.hero.titleSecond}</h1>
 
   <div class="hero-stage reveal" data-hero-stage aria-hidden="true">
     <div class="hero-stage-placeholder">
-      <span>Hero layer assets loading</span>
-      <small>Place transparent PNGs in public/assets/images/hero/layers/</small>
+      <span>{copy.hero.loadingLabel}</span>
+      <small>{copy.hero.loadingHint}</small>
     </div>
 
     <img
@@ -100,16 +107,16 @@ const heroCharacters = [
   </div>
 
   <AssetSlot
-    src={siteCopy.hero.image}
-    alt={siteCopy.hero.imageAlt}
-    label="Homepage hero / banner image"
-    hint="Place at public/assets/images/hero/home-hero.png"
+    src={copy.hero.image}
+    alt={copy.hero.imageAlt}
+    label={copy.hero.fallbackLabel}
+    hint={copy.hero.fallbackHint}
     class="hero-art hero-fallback reveal"
     loading="eager"
     fetchpriority="high"
   />
 
-  <a class="scroll-cue" href="#about-preview" aria-label="Scroll to About us">
+  <a class="scroll-cue" href="#about-preview" aria-label={copy.accessibility.scrollToAbout}>
     <img src={withBase('assets/images/ui/down-button.png')} alt="" aria-hidden="true" />
   </a>
 </section>

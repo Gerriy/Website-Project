@@ -8,9 +8,10 @@ node_modules/
 dist/
 .astro/
 
-# Publish only the encrypted team preview and its packaging code.
+# Publish only the compiled/encrypted tool bundles and packaging code.
 /src/development/*
 !/src/development/bundle.mjs
+!/src/development/public.bin
 !/src/development/team.bin
 !/src/development/shares.bin
 /local/private-previews/

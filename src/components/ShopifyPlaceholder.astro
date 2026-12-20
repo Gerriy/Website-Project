@@ -1,7 +1,19 @@
-<aside class="shopify-placeholder" aria-label="Future Shopify integration">
+---
+import { getSiteCopy } from '../data/siteCopy';
+import { DEFAULT_LOCALE, type Locale } from '../utils/paths';
+
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = DEFAULT_LOCALE } = Astro.props;
+const copy = getSiteCopy(locale);
+---
+
+<aside class="shopify-placeholder" aria-label={copy.catalogue.placeholderAria}>
   <span class="shopify-icon" aria-hidden="true">🛒</span>
   <div>
-    <strong>Shopify Buy Button reserved</strong>
-    <p>Products, cart state and hosted checkout will mount here during the commerce phase.</p>
+    <strong>{copy.catalogue.placeholderTitle}</strong>
+    <p>{copy.catalogue.placeholderBody}</p>
   </div>
 </aside>
