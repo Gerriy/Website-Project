@@ -9,8 +9,11 @@ import {
 } from '../src/development/bundle.mjs';
 
 const password = process.env.TEAM_PREVIEW_PASSWORD;
-if (!password || password.trim().length < 20) {
+if (!password?.trim() || (password.trim().length < 20 && process.env.TEAM_PREVIEW_ALLOW_SHORT !== 'true')) {
   throw new Error('Set a long random TEAM_PREVIEW_PASSWORD in .env.local (at least 20 characters).');
+}
+if (password.trim().length < 20) {
+  console.warn('Short password override enabled. A public snapshot can be guessed offline.');
 }
 const encrypted = await sealWorkspace(password);
 writeFileSync(teamBundle, encrypted);
