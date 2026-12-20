@@ -72,6 +72,37 @@ document.querySelectorAll('[data-asset]').forEach((slot) => {
   }
 });
 
+document.querySelectorAll('[data-member-socials]').forEach((portrait) => {
+  const toggle = portrait.querySelector('.member-toggle');
+  const back = portrait.querySelector('.member-back');
+  const preview = portrait.querySelector('.member-preview');
+  const closeOutside = (event) => {
+    if (!toggle.contains(event.target) && !back.contains(event.target)) setOpen(false);
+  };
+
+  const setOpen = (open) => {
+    toggle.setAttribute('aria-expanded', String(open));
+    back.inert = !open;
+    preview.inert = open;
+    if (open) document.addEventListener('pointerdown', closeOutside);
+    else document.removeEventListener('pointerdown', closeOutside);
+  };
+
+  toggle.addEventListener('click', () => setOpen(back.inert));
+  portrait.addEventListener('pointerleave', (event) => {
+    if (event.pointerType === 'mouse') setOpen(false);
+  });
+  portrait.addEventListener('focusout', (event) => {
+    if (event.relatedTarget && !portrait.contains(event.relatedTarget)) setOpen(false);
+  });
+  portrait.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !back.inert) {
+      toggle.focus({ preventScroll: true });
+      setOpen(false);
+    }
+  });
+});
+
 document.querySelectorAll('[data-hero-stage]').forEach((stage) => {
   const layerImages = Array.from(stage.querySelectorAll('[data-hero-layer]'));
   const characters = Array.from(stage.querySelectorAll('[data-repel]'));

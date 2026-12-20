@@ -75,10 +75,24 @@ The nine current member filenames are `chowee.png`, `yy.png`, `p-chan.png`, `ger
 ## Edit copy and members
 
 - Update all shared English and Traditional Chinese copy in `src/data/siteCopy.ts`.
-- Update names, roles, image paths and Instagram URLs in `src/data/members.ts`.
+- Update names, roles and image paths in `src/data/members.ts`.
 - The member grid is rendered from that data file on both pages, so all nine members remain synchronized.
 
 Approved Traditional Chinese member titles live in `src/data/members.ts`. Other unverified Chinese strings remain marked `[TC copy pending]`; replace those markers only with approved Traditional Chinese copy. The header reserves an EN / 繁中 control for dedicated language routes in a later phase. See `reference/content/README.md`.
+
+### Member social profiles
+
+Edit [member-socials.json](src/data/member-socials.json) for Home and About Us in all three languages. Keep the member IDs and field names unchanged. A platform can have one handle or a list of handles. The leading `@` is optional. Use `""` to hide a platform.
+
+```json
+{
+  "instagram": ["@example_ig", "@example_art"],
+  "x": "@example",
+  "threads": ""
+}
+```
+
+Use handles only. The site builds one link per account. A portrait with no valid handles stays still on hover and has no preview icons or flip controls. Save the file to preview changes during development. The public site updates on the next deployment.
 
 ## Shopify / Storefront API
 

@@ -1,4 +1,5 @@
 import type { Locale } from '../utils/paths';
+import handles from './member-socials.json' with { type: 'json' };
 
 export interface Member {
   id: string;
@@ -9,12 +10,36 @@ export interface Member {
   role: string;
   japaneseRole: string;
   image: string;
-  instagramUrl?: string;
 }
 
 export interface LocalizedMember extends Member {
   displayTitle: string;
   displayRole: string;
+}
+
+const platforms = [
+  { key: 'x', name: 'X', base: 'https://x.com/', icon: 'x.png' },
+  { key: 'instagram', name: 'Instagram', base: 'https://www.instagram.com/', icon: 'instagram.webp' },
+  { key: 'threads', name: 'Threads', base: 'https://www.threads.com/@', icon: 'threads.webp' },
+] as const;
+
+type Platform = (typeof platforms)[number]['key'];
+const handlesByMember: Record<string, Partial<Record<Platform, string | string[]>>> = handles;
+
+export function getMemberProfiles(id: string) {
+  return platforms.flatMap(({ key, name, base, icon }) => {
+    const entry = handlesByMember[id]?.[key];
+    const values = Array.isArray(entry) ? entry : [entry];
+    return values.flatMap((value) => {
+      const handle = typeof value === 'string' ? value.trim().replace(/^@/, '') : '';
+      if (!handle) return [];
+      if (!/^[\w.]+$/.test(handle) || !/\w/.test(handle) || (key === 'x' && handle.includes('.'))) {
+        console.warn(`Skipping invalid ${name} handle for ${id} in member-socials.json`);
+        return [];
+      }
+      return [{ name, handle: `@${handle}`, href: base + handle, icon: `assets/images/social/${icon}` }];
+    });
+  });
 }
 
 /**

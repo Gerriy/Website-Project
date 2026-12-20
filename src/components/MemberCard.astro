@@ -1,7 +1,7 @@
 ---
-import type { LocalizedMember, Member } from '../data/members';
+import { getMemberProfiles, type LocalizedMember, type Member } from '../data/members';
 import { getSiteCopy } from '../data/siteCopy';
-import { DEFAULT_LOCALE, type Locale } from '../utils/paths';
+import { DEFAULT_LOCALE, withBase, type Locale } from '../utils/paths';
 import AssetSlot from './AssetSlot.astro';
 
 interface Props {
@@ -11,6 +11,10 @@ interface Props {
 }
 const { member, delay = 0, locale = DEFAULT_LOCALE } = Astro.props;
 const copy = getSiteCopy(locale);
+const profiles = getMemberProfiles(member.id);
+const hasProfiles = profiles.length > 0;
+const compact = profiles.length === 3 && profiles.some(({ handle }) => handle.length > 16);
+const panelId = `profiles-${member.id}`;
 
 const displayTitle = member.traditionalChineseTitle;
 const displayRole =
@@ -20,12 +24,54 @@ const displayRole =
       ? member.japaneseRole
       : member.role;
 const portraitAlt = copy.members.portraitAlt.replace('{name}', member.name);
+const socialProfilesAria = copy.members.socialProfilesAria.replace('{name}', member.name);
 ---
 
 <article class:list={['member-card', 'reveal', `member-card--${member.id}`]} style={`--delay: ${delay}ms`}>
-  <AssetSlot src={member.image} alt={portraitAlt} label={member.name} hint={copy.members.hint} class="portrait-slot" />
+  <div class="member-portrait" data-member-socials={hasProfiles || undefined}>
+    {hasProfiles && (
+      <button
+        class="member-toggle"
+        type="button"
+        aria-label={socialProfilesAria}
+        aria-expanded="false"
+        aria-controls={panelId}
+      ></button>
+    )}
+    <div class="member-disc">
+      <AssetSlot src={member.image} alt={portraitAlt} label={member.name} hint={copy.members.hint} class="portrait-slot" />
+      {hasProfiles && (
+        <div class="member-back" id={panelId} inert>
+          {!compact && <strong aria-hidden="true">{member.name}</strong>}
+          <div class="member-handles">
+            {profiles.map(({ name, icon, handle, href }) => (
+              <a href={href} target="_blank" rel="noopener noreferrer" aria-label={`${name} ${handle}`}>
+                <span class="member-icon"><img src={withBase(icon)} alt="" /></span>
+                <span aria-hidden="true">:</span>
+                <span class="member-handle">{handle}</span>
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+    {hasProfiles && (
+      <div class="member-preview">
+        {profiles.map(({ name, icon, handle, href }) => (
+          <a
+            class="member-icon"
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={copy.members.onPlatformAria.replace('{name}', member.name).replace('{platform}', `${name} ${handle}`)}
+          >
+            <img src={withBase(icon)} alt="" />
+          </a>
+        ))}
+      </div>
+    )}
+  </div>
   <h3>{member.name}</h3>
   <p class="member-title">{displayTitle}</p>
   <p class="member-role">{displayRole}</p>
-  {member.instagramUrl && <a class="member-social" href={member.instagramUrl}>Instagram ↗</a>}
 </article>

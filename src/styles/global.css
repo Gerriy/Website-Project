@@ -146,15 +146,42 @@ html[lang="ja"] .member-role { letter-spacing: .04em; }
 .member-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 70px clamp(30px, 6vw, 80px); }
 .member-card { text-align: center; }
 .member-card--ethan-yes { grid-column: 2; }
-.portrait-slot { width: min(210px, 100%); aspect-ratio: 1; margin: 0 auto 24px; border: 2px solid var(--blue); border-radius: 50%; background: rgba(255,255,255,.3); transition: transform .25s, box-shadow .25s; }
+.member-portrait { width: min(210px, 100%); position: relative; margin: 0 auto; padding-bottom: 24px; perspective: 900px; }
+.member-disc { position: relative; aspect-ratio: 1; transform-style: preserve-3d; transition: transform .43s cubic-bezier(.22,.7,.28,1); }
+.portrait-slot { width: 100%; aspect-ratio: 1; border: 2px solid var(--blue); border-radius: 50%; background: rgba(255,255,255,.3); backface-visibility: hidden; transition: transform .25s, box-shadow .25s; }
 .portrait-slot img { object-fit: contain; }
 .portrait-slot.has-image { background: transparent; border-color: transparent; }
-.member-card:hover .portrait-slot { transform: translateY(-7px) rotate(2deg); box-shadow: 0 15px 0 rgba(78,152,239,.14); }
+.member-portrait[data-member-socials]:is(:hover, :has(:focus-visible)) .portrait-slot { transform: translateY(-7px) rotate(2deg); box-shadow: 0 15px 0 rgba(78,152,239,.14); }
+
+/* The stationary button catches blank space on both faces. Only links intercept it. */
+.member-toggle { position: absolute; inset: 0 0 auto; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+.member-toggle + .member-disc { pointer-events: none; }
+.member-toggle[aria-expanded="true"] + .member-disc { transform: rotateY(180deg); }
+.member-portrait :is(button, a):focus-visible { outline: 3px solid var(--blue-dark); outline-offset: 3px; }
+.member-back { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; transform: rotateY(180deg); backface-visibility: hidden; border-radius: 50%; border: 3px solid var(--blue); background: #fff; color: var(--blue-dark); box-shadow: 0 7px 0 rgba(78,152,239,.14); }
+.member-back strong { font: 900 14px/1.2 var(--display); letter-spacing: .05em; text-transform: uppercase; }
+.member-handles { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: 78%; }
+.member-handles a { display: inline-flex; width: fit-content; max-width: 100%; align-items: center; gap: 4px; color: #2168bb; text-decoration: none; font-size: 12px; line-height: 1.2; font-weight: 800; }
+.member-back:not([inert]) a { pointer-events: auto; }
+.member-handle { min-width: 0; overflow-wrap: anywhere; text-align: left; }
+.member-handles a:is(:hover, :focus-visible) .member-handle { text-decoration: underline; text-underline-offset: 2px; }
+.member-icon { display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; background: #2875cf; border-radius: 50%; }
+.member-icon img { width: 60%; height: 60%; object-fit: contain; }
+.member-handles:only-child { max-width: 74%; gap: 5px; }
+.member-handles:only-child a { gap: 3px; font-size: 11px; line-height: 1.1; }
+.member-handles:only-child .member-icon { width: 21px; height: 21px; }
+.member-preview { position: absolute; left: 50%; bottom: 1px; display: flex; gap: 6px; transform: translate(-50%, -14px); visibility: hidden; opacity: 0; transition: opacity .18s, transform .22s; }
+.member-portrait[data-member-socials]:is(:hover, :has(:focus-visible)) .member-preview:not([inert]) { visibility: visible; opacity: 1; transform: translate(-50%, 0); }
+.member-preview a:is(:hover, :focus-visible) { background: #1657a2; }
+@media (hover: none), (pointer: coarse) {
+  .member-portrait[data-member-socials] { padding-bottom: 40px; }
+  .member-preview:not([inert]) { visibility: visible; opacity: 1; transform: translate(-50%, 0); }
+  .member-preview .member-icon { width: 32px; height: 32px; }
+}
 .member-card h3 { margin: 0; color: var(--blue); font-family: var(--display); font-size: 27px; font-weight: 900; line-height: 1; text-transform: uppercase; }
 .member-title { margin: 5px 0 15px; color: var(--blue-dark); font-weight: 900; }
 .member-role { max-width: 210px; margin: 0 auto; color: #747d89; font-size: 11px; font-weight: 900; letter-spacing: .1em; line-height: 1.5; text-transform: uppercase; }
 .member-role::before { content: ""; width: 11px; height: 11px; display: inline-block; margin: 0 7px 1px 0; background: var(--blue); border-radius: 50%; vertical-align: middle; }
-.member-social { display: inline-block; margin-top: 13px; color: var(--blue-dark); font-size: 12px; font-weight: 900; text-decoration: none; }
 .centered { text-align: center; }
 .button { display: inline-flex; min-height: 50px; padding: 12px 26px; align-items: center; justify-content: center; color: #fff; background: var(--blue); border: 2px solid var(--blue); border-radius: 999px; box-shadow: 0 8px 0 rgba(45, 118, 202, .16); font-weight: 900; letter-spacing: .03em; text-decoration: none; transition: transform .2s, box-shadow .2s, background .2s; }
 .button:hover { background: var(--blue-dark); transform: translateY(-3px); box-shadow: 0 11px 0 rgba(45, 118, 202, .12); }
@@ -615,7 +642,7 @@ html[lang="ja"] .member-role { letter-spacing: .04em; }
   .header-actions { gap: 8px; }
   .language-switch { gap: 2px; font-size: 10px; letter-spacing: .03em; }
   .language-switch a { padding: 3px 2px; }
-  .portrait-slot { width: 190px; }
+  .member-portrait { width: 190px; }
   .product-grid { grid-template-columns: 1fr; }
   .product-card:last-child { grid-column: auto; width: 100%; }
   .storefront-grid { grid-template-columns: 1fr; gap: 34px; }
